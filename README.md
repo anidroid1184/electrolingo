@@ -28,6 +28,25 @@ Empezar en electrónica suele exigir comprar piezas y entender teoría antes de 
 | 5 | Cómo funciona el chip 555 |
 | 6 | Un oscilador con el 555 que enciende y apaga un LED |
 
+## Recorrido
+
+Cada parada de la ruta es una lección corta. Así se ven sus secciones:
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/ruta.jpg" alt="La ruta: las clases en orden; cada parada se abre al terminar la anterior"><br><b>La ruta</b><br>Las clases en orden; cada parada se abre al terminar la anterior.</td>
+<td width="50%" valign="top"><img src="docs/ohm.jpg" alt="Lecciones con controles: mueves el voltaje y la resistencia, y la corriente cambia al instante"><br><b>Lecciones con controles</b><br>Mueves el voltaje y la resistencia, y la corriente cambia al instante.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/piezas.jpg" alt="Piezas de cerca: armas los colores de una resistencia hasta llegar a 470 Ω"><br><b>Piezas de cerca</b><br>Armas los colores de una resistencia hasta llegar a 470 Ω.</td>
+<td width="50%" valign="top"><img src="docs/proto.jpg" alt="La protoboard por dentro: se ven las láminas que conectan los agujeros"><br><b>La protoboard por dentro</b><br>Se ven las láminas que conectan los agujeros.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/oscilador.jpg" alt="El oscilador con 555: el circuito terminado, con el voltaje del condensador en vivo"><br><b>El oscilador con 555</b><br>El circuito terminado, con el voltaje del condensador en vivo.</td>
+<td width="50%" valign="top"><img src="docs/libre.jpg" alt="Taller libre: una protoboard vacía y todas las piezas"><br><b>Taller libre</b><br>Una protoboard vacía y todas las piezas.</td>
+</tr>
+</table>
+
 ## Cómo está hecho
 
 JavaScript puro y [three.js](https://threejs.org) 0.170.0 (licencia MIT, en `lib/`), sin compilación. El avance se guarda en el navegador.
