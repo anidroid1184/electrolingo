@@ -34,7 +34,7 @@ Cada parada de la ruta es una lección corta. Así se ven sus secciones:
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/ruta.jpg" alt="La ruta: las clases en orden; cada parada se abre al terminar la anterior"><br><b>La ruta</b><br>Las clases en orden; cada parada se abre al terminar la anterior.</td>
+<td width="50%" valign="top"><img src="docs/ruta.jpg" alt="La ruta: las seis clases en orden, parada por parada"><br><b>La ruta</b><br>Las seis clases en orden, parada por parada.</td>
 <td width="50%" valign="top"><img src="docs/ohm.jpg" alt="Lecciones con controles: mueves el voltaje y la resistencia, y la corriente cambia al instante"><br><b>Lecciones con controles</b><br>Mueves el voltaje y la resistencia, y la corriente cambia al instante.</td>
 </tr>
 <tr>
