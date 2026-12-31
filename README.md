@@ -6,11 +6,17 @@ App web para aprender electrónica desde cero, en español, armando circuitos en
 
 Desde el navegador del celular se puede instalar como app, y funciona sin internet.
 
+![Portada de Electrolingo](docs/captura.jpg)
+
+## Por qué existe
+
+Empezar en electrónica suele exigir comprar piezas y entender teoría antes de ver algo funcionar. Electrolingo lo hace al revés: es para alguien que no sabe nada, y desde la primera clase arma circuitos en 3D, los ve encender y puede equivocarse sin dañar nada.
+
 ## Qué hace
 
 - **Ruta de clases:** seis clases con 21 paradas, de la ley de Ohm al primer oscilador.
 - **Protoboard 3D:** colocas las piezas y ves pasar la corriente.
-- **Simulación real:** si la resistencia es muy baja, el LED se quema.
+- **Simulación:** calcula tensiones y corrientes; si la resistencia es muy baja, el LED se quema.
 - **Taller libre:** para armar y probar tus propios circuitos.
 
 | Clase | Tema |
@@ -34,16 +40,38 @@ JavaScript puro y [three.js](https://threejs.org) 0.170.0 (licencia MIT, en `lib
 | `main.js` | Ruta, lecciones y progreso |
 | `sw.js`, `manifest.webmanifest` | Instalación y uso sin internet |
 
-## Abrirla en tu equipo
+## Instalar y ejecutar
+
+Necesitas [Git](https://git-scm.com) y [Node.js](https://nodejs.org) para el servidor local. No hay dependencias que instalar ni compilación.
 
 ```sh
 git clone https://github.com/anidroid1184/electrolingo.git
 cd electrolingo
-npx http-server .
+npx http-server . -c-1
 ```
 
-Cada push a `main` actualiza la página. Si cambias archivos de la app, sube también el número de la caché en `sw.js`; si no, quienes ya la instalaron seguirán viendo la versión anterior.
+Abre http://localhost:8080. Si no tienes Node, `python3 -m http.server 8080` hace lo mismo.
+
+Hay que abrirla con un servidor: con doble clic en `index.html` el navegador bloquea los módulos.
+
+**En el celular:** abre [la página](https://anidroid1184.github.io/electrolingo/) en Chrome y elige **Instalar app** o **Agregar a pantalla principal** en el menú.
+
+## Haz tu propia versión
+
+1. Haz un fork de este repositorio en GitHub.
+2. En tu copia, abre **Settings > Pages**, elige **Deploy from a branch**, la rama `main` y la carpeta `/ (root)`, y guarda.
+3. En uno o dos minutos queda en `https://tu-usuario.github.io/electrolingo/`. Desde ahí, cada push a `main` la actualiza.
+
+Para cambiar o agregar lecciones, edita `lessons.js`. Cada parada tiene un `id`, la clase a la que pertenece (`c`), un nombre y sus pasos (`steps`), y los nombres de las clases están en `CLASSES`. En las preguntas, la primera opción es la correcta; la app las mezcla.
+
+Si cambias archivos de la app, sube también el número de la caché en `sw.js` (por ejemplo, de `electrolingo-2` a `electrolingo-3`). Si no, quienes ya la instalaron seguirán viendo la versión anterior.
 
 ## Estado
 
-Las seis clases están en línea. El contenido todavía necesita la revisión de un docente de electrónica.
+Las seis clases están en línea. El avance se guarda solo en el navegador. El contenido todavía necesita la revisión de un docente de electrónica.
+
+## Planes a futuro
+
+- [ ] Mejorar el diseño de la app y de las lecciones.
+- [ ] Servicio web de registro, para que cada estudiante tenga su cuenta.
+- [ ] Seguimiento del progreso desde cualquier equipo.
