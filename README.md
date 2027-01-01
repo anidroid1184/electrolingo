@@ -161,6 +161,10 @@ The simulation is a simplification for learning: each LED color has a fixed volt
 
 All 24 classes are online. Progress is saved only in the browser. The content still needs to be reviewed by an electronics teacher.
 
+## Contributing and security
+
+Every change goes through a pull request with automatic checks: commit messages, versions, secrets, vulnerable packages and code analysis. [CONTRIBUTING.md](CONTRIBUTING.md) explains the rules and [SECURITY.md](SECURITY.md) how to report a vulnerability.
+
 ## Roadmap
 
 - [ ] More Arduino classes: displays, servos and libraries.
