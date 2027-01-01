@@ -1,6 +1,6 @@
 // Piezas en 3D. Una unidad = la separación entre dos agujeros de la protoboard (2,54 mm).
 import * as T from './lib/three.module.min.js';
-import { HOLES, COLS, ROWS, hole, netHoles, net, pinsOf } from './circuit.js';
+import { HOLES, COLS, ROWS, hole, netHoles, net, pinsOf, bandsOf } from './circuit.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .45, metalness: 0, ...o });
@@ -21,7 +21,7 @@ export function rbox(w, h, d, r, m) { // caja con esquinas redondeadas vistas de
 
 // ---------- resistencia ----------
 const BAND = [0x15110f, 0x6b3a1e, 0xd42a22, 0xf07a1a, 0xf7d21e, 0x2f9e4a, 0x2458c5, 0x7d3fa8, 0x8b8b8b, 0xffffff];
-export const bandsOf = ohm => { const e = Math.floor(Math.log10(ohm)) - 1, n = Math.round(ohm / 10 ** e); return [n / 10 | 0, n % 10, e]; };
+export { bandsOf };
 export const hex = i => '#' + BAND[i].toString(16).padStart(6, '0');
 function resistorBody(ohm) { // eje X, centrado
   const g = new T.Group(), pr = [[0, -1.35], [.3, -1.35], [.46, -1.22], [.5, -1], [.46, -.72], [.38, -.6], [.38, .6], [.46, .72], [.5, 1], [.46, 1.22], [.3, 1.35], [0, 1.35]].map(p => new T.Vector2(...p));
@@ -121,20 +121,51 @@ export function chipBody(pins = true) { // 8 patas; la 1 abajo a la izquierda; o
   g.add(at(label(2.4, 1.1, (x, w, h) => { x.fillStyle = '#fff'; x.font = '800 96px "Baloo 2",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('555', w / 2, h / 2 + 8); }), .2, 1.57, 0));
   if (pins) for (let i = 0; i < 4; i++) for (const s of [-1, 1]) g.add(leg(i - 1.5, 1.5 * s, .85, .35 * s)); return g;
 }
+export function npnBody() { // emisor, base y colector sobre X; la cara plana mira a +Z
+  const g = new T.Group(), s = new T.Shape(); s.absarc(0, 0, 1.15, Math.PI * .18, Math.PI * .82, true); s.closePath(); // arco largo por detrás y corte recto adelante
+  const b = mesh(new T.ExtrudeGeometry(s, { depth: 2.3, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2, curveSegments: 28 }), M.black); b.rotation.x = -Math.PI / 2; b.rotation.z = Math.PI; b.position.y = 1.2; g.add(b);
+  const l = label(1.6, 1, (x, w, h) => { x.fillStyle = '#fff'; x.font = '700 52px "Baloo 2",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('2N', w / 2, h * .3); x.fillText('3904', w / 2, h * .74); }); l.rotation.x = 0; g.add(at(l, 0, 2.5, .74));
+  for (const x of [-1, 0, 1]) g.add(tube([V(x * .5, 1.3, 0), V(x * .5, 1, 0), V(x, .5, 0), V(x, -.5, 0)], .1, M.metal, 14)); return g;
+}
+export function ldrBody() { // disco con zigzag; patas a ±0,5 sobre X
+  const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(1, 1, .5, 40), mat(0xe9d9b0)), at(mesh(new T.CylinderGeometry(.9, .9, .03, 40), mat(0xd9542b, { roughness: .35 }), false), 0, .26, 0));
+  const z = []; for (let i = 0; i < 6; i++) { const y = -.62 + i * .25, w = Math.sqrt(Math.max(.1, .6 - y * y)); z.push(V(i % 2 ? w : -w, .3, y), V(i % 2 ? -w : w, .3, y)); } g.add(tube(new T.CatmullRomCurve3(z, false, 'catmullrom', .1), .06, mat(0xf6e3b4), 120));
+  for (const x of [-.72, .72]) g.add(at(mesh(new T.SphereGeometry(.1, 10, 8), M.metal, false), x, .28, 0)); return g;
+}
+export function spkBody() { // parlante redondo visto desde arriba
+  const g = new T.Group(); g.add(at(mesh(new T.CylinderGeometry(1.9, 1.7, .9, 48, 1, true), mat(0x1b2226, { side: T.DoubleSide })), 0, .45, 0), at(mesh(new T.CylinderGeometry(1.7, 1.7, .06, 48), M.black), 0, .03, 0), at(mesh(new T.CylinderGeometry(.95, .95, .7, 32), M.metal), 0, -.2, 0)); const ring = mesh(new T.TorusGeometry(1.72, .14, 12, 48), M.metal); ring.rotation.x = Math.PI / 2; g.add(at(ring, 0, .92, 0));
+  const cone = new T.Group(); const c = mesh(new T.CylinderGeometry(1.6, .55, .5, 48, 1, true), mat(0x4b5a60, { side: T.DoubleSide, roughness: .8 })), d = mesh(new T.SphereGeometry(.58, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x8a9aa0, { roughness: .5 })); d.scale.y = .5; cone.add(at(c, 0, .68, 0), at(d, 0, .44, 0)); g.add(cone);
+  g.userData.shake = a => { cone.position.y = a; }; return g;
+}
+export function ceramicBody() { const g = new T.Group(), d = mesh(new T.SphereGeometry(.85, 32, 20), mat(0xe58a2a, { roughness: .4 })); d.scale.z = .38; g.add(d); const l = label(1.1, .6, (x, w, h) => { x.fillStyle = '#3a1d05'; x.font = '800 50px "Baloo 2",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('104', w / 2, h / 2 + 4); }); l.rotation.x = 0; g.add(at(l, 0, 0, .335)); return g; }
+export function meterBody() { // multímetro con pantalla y dos puntas
+  const g = new T.Group(); g.add(at(rbox(4.4, 1, 6.6, .6, M.yellow), 0, 0, 0), at(rbox(3.9, .3, 6.1, .45, M.ink), 0, .85, 0)); const scr = label(3.1, 1.5, (x, w, h) => { x.fillStyle = '#c9e6c3'; x.fillRect(0, 0, w, h); x.fillStyle = '#10272e'; x.font = '800 118px "Baloo 2",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('9,0 V', w / 2, h / 2 + 10); }); g.add(at(scr, 0, 1.18, -1.9));
+  const k = mesh(new T.CylinderGeometry(1.05, 1.15, .45, 40), M.black); g.add(at(k, 0, 1.35, .6), at(mesh(new T.BoxGeometry(.22, .1, .9), M.white, false), 0, 1.61, .2));
+  for (const [s, m] of [[-1, M.black], [1, M.red]]) { g.add(at(mesh(new T.CylinderGeometry(.34, .34, .3, 20), m), s * .9, 1.25, 2.45), tube([V(s * .9, 1.4, 2.45), V(s * 1.2, 2.3, 3.2), V(s * 2.6, 1.2, 4.1), V(s * 3.6, .5, 2.4), V(s * 3.7, .45, 1)], .15, m, 40)); const p = mesh(new T.CylinderGeometry(.27, .2, 2.6, 18), m), t = mesh(new T.CylinderGeometry(.07, .03, .9, 10), M.metal); p.rotation.x = t.rotation.x = -Math.PI / 2; g.add(at(p, s * 3.7, .45, -.2), at(t, s * 3.7, .45, -1.9)); } return g;
+}
+// las mismas piezas con patas largas, para verlas de cerca
+const legs = (g, x, y) => { for (const s of [-1, 1]) g.add(tube([V(s * x, y, 0), V(s * x, 0, 0)], .09, M.metal, 2)); return g; };
+export const ldrLoose = () => { const g = new T.Group(), b = ldrBody(); b.rotation.x = Math.PI / 2; b.scale.setScalar(1.7); g.add(at(b, 0, 4.6, .1)); return legs(g, .7, 3.2); };
+export const ceramicLoose = () => { const g = new T.Group(), b = ceramicBody(); b.scale.setScalar(1.8); g.add(at(b, 0, 4.2, 0)); return legs(g, .7, 3.1); };
 export const capLoose = f => { const g = new T.Group(), b = capBody(f); g.add(at(b, 0, 3.2, 0), tube([V(-.45, 3.3, 0), V(-.45, 0, 0)], .1, M.metal, 2), tube([V(.45, 3.3, 0), V(.45, 1.1, 0)], .1, M.metal, 2)); return g; };
 // ---------- piezas puestas en la protoboard ----------
 const WIRE = [0xffc71f, 0x1c5fd6, 0x2f9e4a, 0xf07a1a]; let wireN = 0;
 export function placed(p) {
   const g = new T.Group();
-  if (p.type === 'BTN' || p.type === 'POT' || p.type === 'IC') { // cuerpo fijo
-    const hs = pinsOf(p).map(hole), x = hs.reduce((s, h) => s + h.x, 0) / hs.length, z = hs.reduce((s, h) => s + h.z, 0) / hs.length, b = p.type === 'BTN' ? buttonBody() : p.type === 'POT' ? potBody() : chipBody();
-    g.add(at(b, x, TOP, z)); Object.assign(g.userData, b.userData, { mid: V(x, TOP + 1.7, z), path: null }); b.userData.turn?.(p.k ?? .5); return g;
+  if (p.type === 'BTN' || p.type === 'POT' || p.type === 'IC' || p.type === 'NPN') { // cuerpo fijo
+    const hs = pinsOf(p).map(hole), x = hs.reduce((s, h) => s + h.x, 0) / hs.length, z = hs.reduce((s, h) => s + h.z, 0) / hs.length, b = p.type === 'BTN' ? buttonBody() : p.type === 'POT' ? potBody() : p.type === 'NPN' ? npnBody() : chipBody();
+    g.add(at(b, x, TOP, z)); Object.assign(g.userData, b.userData, { mid: V(x, TOP + 1.7, z), path: null }); b.userData.turn?.(p.k ?? .5);
+    if (p.type === 'NPN') { g.userData.mid.y = TOP + 2.4; if (p.burnt) b.traverse(o => { if (o.material === M.black) o.material = mat(0x4a2f22, { roughness: .9 }); }); const [e, , c] = hs, y = TOP + .35; g.userData.path = new T.CatmullRomCurve3([V(c.x, y, c.z + .15), V(c.x - .4, TOP + 1.6, c.z + 1), V(e.x + .4, TOP + 1.6, e.z + 1), V(e.x, y, e.z + .15)], false, 'centripetal'); } return g;
   }
   const a = hole(p.a), b = hole(p.b), A = V(a.x, TOP, a.z), B = V(b.x, TOP, b.z), d = A.distanceTo(B), mid = A.clone().lerp(B, .5), u = B.clone().sub(A).normalize(), ang = -Math.atan2(u.z, u.x);
   const down = v => v.clone().setY(TOP - .5); let path;
   if (p.type === 'R' && d < 2.95) { // de pie, como se hace cuando no hay espacio
     const body = resistorBody(p.ohm), y = TOP + 1.95; body.rotation.z = -Math.PI / 2; g.add(at(body, a.x, y, a.z), tube([down(A), A.clone().setY(y - 1.3)], .09, M.metal, 2));
     path = new T.CatmullRomCurve3([A.clone(), A.clone().setY(y + 1.35), A.clone().addScaledVector(u, .2).setY(y + 1.75), A.clone().addScaledVector(u, Math.max(.75, d * .8)).setY(y + 1.55), B.clone().setY(y), B.clone().setY(TOP - .4)], false, 'centripetal'); g.add(tube(new T.CatmullRomCurve3(path.points.slice(1), false, 'centripetal'), .09, M.metal, 30)); g.userData.mid = V(a.x, y, a.z);
+  } else if (p.type === 'C' && p.farad < 1e-6 || p.type === 'LDR' || p.type === 'SPK') { // cuerpos sin lado, sobre dos patas
+    const spk = p.type === 'SPK', ldr = p.type === 'LDR', y = TOP + (spk ? 1.1 : ldr ? 1.25 : 1.35), body = spk ? spkBody() : ldr ? ldrBody() : ceramicBody(), w = spk ? .9 : .5; body.position.copy(mid).setY(y); body.rotation.y = ang; g.add(body); Object.assign(g.userData, body.userData);
+    const l = mid.clone().addScaledVector(u, -w), r = mid.clone().addScaledVector(u, w), k = y - (spk ? -.1 : ldr ? .1 : .5); g.add(tube([down(A), A.clone().setY(TOP + .3), l.clone().setY(k - .35), l.clone().setY(k)], .09, M.metal), tube([down(B), B.clone().setY(TOP + .3), r.clone().setY(k - .35), r.clone().setY(k)], .09, M.metal));
+    const top = y + (spk ? 1.5 : ldr ? .7 : .9); path = p.type === 'C' ? null : new T.CatmullRomCurve3([A.clone(), l.clone().setY(y + .2), mid.clone().setY(top), r.clone().setY(y + .2), B.clone()], false, 'centripetal'); g.userData.mid = mid.clone().setY(top - .3);
   } else if (p.type === 'C') {
     const y = TOP + .8, body = capBody(p.farad); body.position.copy(mid).setY(y); body.rotation.y = ang; g.add(body); const h = body.userData.h;
     const l = mid.clone().addScaledVector(u, -.42), r = mid.clone().addScaledVector(u, .42); g.add(tube([down(A), A.clone().setY(TOP + .3), l.clone().setY(y - .2), l.clone().setY(y + .1)], .09, M.metal), tube([down(B), B.clone().setY(TOP + .3), r.clone().setY(y - .2), r.clone().setY(y + .1)], .09, M.metal));
@@ -178,6 +209,9 @@ export const minis = { // figuras pequeñas para la ruta
   button: () => { const g = new T.Group(); g.add(at(buttonBody(), 0, -1.1, 0)); return g; }, pot: () => { const g = new T.Group(); g.add(at(potBody(), 0, -1.1, 0)); return g; },
   cap: () => { const g = new T.Group(); g.add(at(capBody(1e-3), 0, -2, 0)); return g; }, cap2: () => { const g = new T.Group(); g.add(at(capBody(1e-5), -.9, -1.4, 0), at(capBody(1e-4), 1, -1.4, 0)); return g; },
   chip: () => { const g = new T.Group(); g.add(at(chipBody(), 0, -.9, 0)); return g; },
+  npn: () => { const g = new T.Group(), b = npnBody(); b.scale.setScalar(1.15); g.add(at(b, 0, -2, 0)); return g; }, ldr: () => { const g = new T.Group(), b = ldrBody(); b.scale.setScalar(1.6); b.rotation.x = .7; g.add(b); return g; },
+  spk: () => { const g = new T.Group(), b = spkBody(); b.rotation.x = .6; g.add(b); return g; }, meter: () => { const g = new T.Group(), b = meterBody(); b.scale.setScalar(.52); b.rotation.x = .75; g.add(at(b, 0, -.4, 0)); return g; },
+  moon: () => { const s = new T.Shape(); s.absarc(0, 0, 1.7, -Math.PI * .42, Math.PI * .42, true); s.absarc(1.55, 0, 1.68, Math.PI * .68, Math.PI * 1.32, false); const g = new T.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 3, curveSegments: 30 }); g.center(); const m = mesh(g, M.brass), o = new T.Group(); m.rotation.z = -.35; o.add(m); return o; },
   clock: () => { const g = new T.Group(), d = mesh(new T.CylinderGeometry(1.6, 1.6, .5, 48), M.white), r = mesh(new T.TorusGeometry(1.6, .22, 16, 48), M.red); d.rotation.x = Math.PI / 2; g.add(d, r, at(mesh(new T.BoxGeometry(.18, 1.1, .1), M.ink), 0, .45, .3), at(mesh(new T.BoxGeometry(.8, .18, .1), M.ink), .35, 0, .3)); return g; }
 };
 export function chip() { const g = new T.Group(); g.add(rbox(4.4, 1.1, 2.4, .15, M.black)); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) g.add(at(mesh(new T.BoxGeometry(.4, .7, .5), M.metal), -1.65 + i * 1.1, .3, s * 1.35)); return g; }

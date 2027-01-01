@@ -1,7 +1,7 @@
 // Escenario 3D: una sola cámara y un solo lienzo para la ruta y las lecciones.
-import { T, V, M, mat, mesh, at, tube, TOP, battery, breadboard, placed, ledLoose, resistorPiece, wirePiece, bolt, star, omega, lumi, chip, cap, ledBody, buttonBody, potBody, capLoose, chipBody, minis } from './models.js';
+import { T, V, M, mat, mesh, at, tube, TOP, battery, breadboard, placed, ledLoose, resistorPiece, wirePiece, bolt, star, omega, lumi, chip, cap, ledBody, buttonBody, potBody, capLoose, chipBody, minis, npnBody, ldrLoose, spkBody, ceramicLoose, meterBody } from './models.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
-import { HOLES, hole, net, netHoles, simulate, solve, fits, holeName, pinsOf, SOLID, canSit } from './circuit.js';
+import { HOLES, hole, net, netHoles, simulate, solve, fits, holeName, pinsOf, SOLID, canSit, polar } from './circuit.js';
 
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const YEL = new T.Color(0xffc928), TEAL = new T.Color(0x0e8290), NIGHT = new T.Color(0x06323c);
@@ -26,7 +26,7 @@ export function makeStage(canvas, tags) {
 
   // ---------- cámara orbital ----------
   const orb = { th: 0, ph: .9, zoom: 1, tgt: V(0, 0, 0), half: V(8, 2, 8), d: 40, T: { th: 0, ph: .9, zoom: 1 } };
-  function frame(center, half, th, ph) { orb.tgt.copy(center); orb.half.copy(half); orb.home = { th, ph, zoom: 1 }; Object.assign(orb.T, orb.home); Object.assign(orb, orb.home); fit(); }
+  function frame(center, half, th, ph) { orb.tgt.copy(center); orb.half.copy(half); orb.home = { th, ph, zoom: 1 }; Object.assign(orb.T, orb.home); Object.assign(orb, orb.home); fit(); if (!still) { orb.zoom = .82; orb.th += .35; } }
   function place(d) { persp.position.set(orb.tgt.x + d * Math.sin(orb.ph) * Math.sin(orb.th), orb.tgt.y + d * Math.cos(orb.ph), orb.tgt.z + d * Math.sin(orb.ph) * Math.cos(orb.th)); persp.lookAt(orb.tgt); persp.updateMatrixWorld(); }
   function fit() { // distancia mínima a la que cabe toda la escena, desde el ángulo inicial
     const top = api.inset || 56, full = Math.max(120, H - top - 20); persp.aspect = W / full; const s = { th: orb.th, ph: orb.ph }; Object.assign(orb, orb.home); let lo = 5, hi = 200; persp.clearViewOffset();
@@ -99,15 +99,22 @@ export function makeStage(canvas, tags) {
     if (o.kind === 'pot') { const b = potBody(); b.scale.setScalar(1.6); g.add(at(b, 0, .8, 0)); c = V(0, 2, 0); half = V(3, 2.2, 3); th = .35; ph = .95; S0 = b; }
     if (o.kind === 'cap') { g.add(at(capLoose(1e-3), 0, .2, 0)); c = V(0, 3.8, 0); half = V(2.4, 3.8, 1.6); th = .55; ph = 1.2; }
     if (o.kind === 'chip') { const b = chipBody(); b.scale.setScalar(1.7); g.add(at(b, 0, .9, 0)); c = V(0, 1.4, 0); half = V(5, 1.6, 4.4); th = 0; ph = .55; }
+    if (o.kind === 'npn') { const b = npnBody(); b.scale.setScalar(1.7); g.add(at(b, 0, .9, 0)); c = V(0, 3.4, 0); half = V(3, 3.4, 2.2); th = .1; ph = 1.25; }
+    if (o.kind === 'ldr') { g.add(ldrLoose()); c = V(0, 3.2, 0); half = V(2.4, 3.3, 1.4); th = .25; ph = 1.3; }
+    if (o.kind === 'ceramic') { g.add(ceramicLoose()); c = V(0, 2.9, 0); half = V(2.2, 3, 1.4); th = .25; ph = 1.3; }
+    if (o.kind === 'spk') { const b = spkBody(); b.scale.setScalar(1.8); g.add(at(b, 0, 1.1, 0)); c = V(0, 1.5, 0); half = V(3.8, 1.8, 3.6); th = .3; ph = .8; S0 = b; }
+    if (o.kind === 'meter') { g.add(meterBody()); c = V(0, .8, .2); half = V(4.3, 1.2, 4); th = .15; ph = .62; }
     if (o.kind === 'wire') { g.add(at(wirePiece(), 0, 1.2, 0)); c = V(0, 2.4, 0); half = V(5, 3, 1.4); th = .35; ph = 1.2; }
     if (o.kind === 'all') { const b = battery(); b.scale.setScalar(.62); const r = resistorPiece(470), l = ledLoose('rojo'), w = wirePiece(); l.scale.setScalar(.75); w.scale.setScalar(.75); g.add(at(b, -3.6, 0, -3), at(r, -3.4, .55, 3), at(l, 3.2, .1, 2.6), at(w, 3.4, .5, -3)); L = l; c = V(0, 1.6, 0); half = V(7, 2.4, 4.6); th = 0; ph = .85; }
     for (const s of o.spots || []) tag(V(...s.p), s.n, { cls: 'spot', click: e => o.onSpot(s, e), label: 'Punto ' + s.n });
     for (const s of o.names || []) tag(V(...s.p), s.n);
-    tick = (dt, t) => { if (!still) g.rotation.y = o.spots || o.names ? 0 : Math.sin(t * .6) * .35; if (L) { L.userData.glow(o.lit ? .8 : 0); S0?.userData.turn(.5 + .45 * Math.sin(t)); nightTo = o.lit ? .7 : 0; } };
+    tick = (dt, t) => { if (o.kind === 'spk' && !still) S0.userData.shake(.16 * Math.sin(t * 22) * Math.max(0, Math.sin(t * 1.4))); if (!still) g.rotation.y = o.spots || o.names ? 0 : Math.sin(t * .6) * .35; if (L) { L.userData.glow(o.lit ? .8 : 0); S0?.userData.turn(.5 + .45 * Math.sin(t)); nightTo = o.lit ? .7 : 0; } };
     frame(c, half, th, ph); sunBox(14); return o;
   }
 
   // ---------- escena: protoboard ----------
+  let puffTex; const puffMat = () => { if (!puffTex) { const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(70,70,70,1)'); g.addColorStop(1, 'rgba(70,70,70,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); puffTex = new T.CanvasTexture(k); } return new T.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 }); };
+  const nfv = v => (Math.abs(v) < .05 ? 0 : v).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' V';
   function board(o) { // o: { mode:'probe'|'build', parts, targets:[ids], onProbe, onPlace, onSelect, onHover }
     clear(); cam = persp; const S = { parts: [], targets: [], tool: null, legA: null, sel: null, xray: false, ...o }, bb = breadboard(); root.add(bb);
     if (S.mode === 'build') {
@@ -122,23 +129,25 @@ export function makeStage(canvas, tags) {
     const ring = (c, n) => { const m = new T.InstancedMesh(mg.clone(), new T.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, depthTest: false }), n); m.frustumCulled = false; m.count = 0; m.renderOrder = 5; root.add(m); return ids => { m.count = ids.length; ids.forEach((id, i) => { const h = hole(id); m.setMatrixAt(i, m4.makeTranslation(h.x, TOP + .03, h.z)); }); m.instanceMatrix.needsUpdate = true; return m; }; };
     const rTarget = ring(0xff9d00, 60), rNet = ring(0x00b8c9, 20), rCur = ring(0xe8262d, 2), dotsN = 5; let views = [], cur = null, ghost = null, E = null, res = null, picked = [];
     const lab = tag(V(0, 0, 0), '', { cls: 'cursor' }); lab.e.hidden = true;
-    const used = S.used = () => [...S.fixed, ...S.parts.flatMap(pinsOf)];
+    const used = S.used = () => S.tool?.type === 'V' ? [] : [...S.fixed, ...S.parts.flatMap(pinsOf)];
+    const volts = id => nfv(res.V(net(id))); let probe = null, drops = new Map(), puffs = [];
     const kill = g => { g.traverse(x => x.geometry?.dispose()); g.removeFromParent(); };
     let signs = [];
     S.draw = () => {
       views.forEach(v => kill(v.g)); E?.o.removeFromParent(); signs.forEach(s => { s.e.remove(); tagList.splice(tagList.indexOf(s), 1); });
-      if (!S.parts.some(p => p.type === 'C' || p.type === 'IC')) solve(S.parts); S.sim = res = simulate(S.parts); res.run(.02); lamps.forEach(l => { l.intensity = 0; }); let li = 0; views = S.parts.map(p => { const g = placed(p); layer.add(g); if (g.userData.glow && !p.burnt && li < 3) { const l = lamps[li++]; l.color.set(g.userData.color); l.position.copy(g.userData.mid).y += 1.6; g.userData.bind(l); } return { p, g, b: S.glows?.get(p) || 0 }; });
-      signs = S.parts.filter(p => p.type === 'LED' || p.type === 'C').flatMap(p => [[p.a, '+'], [p.b, '−']].map(([h, s]) => tag(V(hole(h).x, TOP + .2, hole(h).z + .62), s, { cls: 'pol' + (s === '+' ? '' : ' neg') })));
+      if (!S.parts.some(p => p.type === 'C' || p.type === 'IC')) solve(S.parts); S.sim = res = simulate(S.parts); res.run(.02); lamps.forEach(l => { l.intensity = 0; }); let li = 0; views = S.parts.map(p => { const g = placed(p); layer.add(g); if (g.userData.glow && !p.burnt && li < 3) { const l = lamps[li++]; l.color.set(g.userData.color); l.position.copy(g.userData.mid).y += 1.6; g.userData.bind(l); } if (S.seen && !S.seen.has(p) && !still) drops.set(p, 0); return { p, g, b: S.glows?.get(p) || 0 }; }); S.seen = new Set(S.parts);
+      signs = S.parts.filter(polar).flatMap(p => [[p.a, '+'], [p.b, '−']].map(([h, s]) => tag(V(hole(h).x, TOP + .2, hole(h).z + .62), s, { cls: 'pol' + (s === '+' ? '' : ' neg') })));
       E = charges(Math.max(1, views.length * dotsN), .3); return res;
     };
     S.setTargets = ids => { S.targets = ids || []; rTarget(S.targets); };
     S.setXray = v => { S.xray = v; bb.userData.xray(v); };
     S.setNet = (n, c = 0x00d0e0) => { for (const [k, m] of bb.userData.clips) { m.material.emissive.set(k === n ? c : 0); m.material.emissiveIntensity = k === n ? 1 : 0; } rNet(n ? netHoles(n).map(h => h.id) : []); };
+    S.unprobe = () => { if (probe) { probe.e.remove(); tagList.splice(tagList.indexOf(probe), 1); probe = null; } };
     S.setTool = t => { S.tool = t; S.legA = null; S.sel = null; cursor(null); marks(); };
     const marks = () => rCur([S.legA, cur].filter(Boolean));
     function cursor(id) {
       if (id === cur && id) return; cur = id; if (ghost) { kill(ghost); ghost = null; } lab.e.hidden = !id;
-      if (id) { const h = hole(id); lab.pos.set(h.x, TOP + .1, h.z); const solid = SOLID[S.tool?.type], bad = !solid && S.legA && !fits(S.tool.type, S.legA, id); lab.e.textContent = bad ? 'No alcanza' : S.tool?.type === 'IC' ? 'Pata 1: ' + holeName(id).toLowerCase() : holeName(id); lab.e.classList.toggle('bad', !!bad); if (solid || (S.legA && !bad && id !== S.legA)) { ghost = placed({ ...S.tool, a: solid ? id : S.legA, b: solid ? undefined : id, tint: S.tool.tint ?? 0xffc71f }); root.add(ghost); } }
+      if (id) { const h = hole(id); lab.pos.set(h.x, TOP + .1, h.z); const solid = SOLID[S.tool?.type], bad = !solid && S.tool?.type !== 'V' && S.legA && !fits(S.tool.type, S.legA, id); lab.e.textContent = S.tool?.type === 'V' ? `${holeName(id)}: ${volts(id)}` : bad ? 'No alcanza' : S.tool?.type === 'IC' ? 'Pata 1: ' + holeName(id).toLowerCase() : holeName(id); lab.e.classList.toggle('bad', !!bad); if (solid || (S.legA && !bad && id !== S.legA)) { ghost = placed({ ...S.tool, a: solid ? id : S.legA, b: solid ? undefined : id, tint: S.tool.tint ?? 0xffc71f }); root.add(ghost); } }
       marks(); S.onHover?.(id);
     }
     const nearest = p => { const q = onBoard(p); if (!q) return null; const u = S.mode === 'build' ? used() : []; const solid = SOLID[S.tool?.type]; let b = null, bd = solid ? 3.2 : 1.1; for (const h of HOLES) { if (solid && !canSit(S.tool.type, h.id, u)) continue; const d = Math.hypot(h.x - q.x, h.z - q.z); if (d < bd && !u.includes(h.id) && h.id !== S.legA) { bd = d; b = h.id; } } return b; };
@@ -146,6 +155,7 @@ export function makeStage(canvas, tags) {
     const drop = () => {
       if (!cur) return; const id = cur;
       if (S.mode === 'probe') { cursor(null); return S.onProbe(id); }
+      if (S.tool.type === 'V') { cursor(null); if (!probe) { probe = tag(V(0, 0, 0), '', { cls: 'volt' }); } const h = hole(id); probe.id = id; probe.pos.set(h.x, TOP + .1, h.z); probe.e.textContent = volts(id); return S.onProbe?.(id, res.V(net(id))); }
       if (SOLID[S.tool.type]) { const part = { ...S.tool, a: id }; cursor(null); S.parts.push(part); S.tool = null; marks(); S.draw(); return S.onPlace?.(part); }
       if (!S.legA) { S.legA = id; cursor(null); return S.onLeg?.(id); }
       if (!fits(S.tool.type, S.legA, id)) { cursor(null); return S.onLeg?.(S.legA, 'far', id); }
@@ -163,16 +173,19 @@ export function makeStage(canvas, tags) {
     api.setOn = (p, on) => { p.on = on; S.onPress?.(p, on); };
     const pt = V(0, 0, 0); let off = 0, live = 0, dusk = 0;
     tick = (dt, t) => {
-      off += dt; const pulse = still ? .9 : .6 + .4 * Math.sin(t * 5); if (S.targets.length) rTarget(S.targets).material.opacity = pulse; let lit = 0; const nb = res.burned; res.run(dt); if (res.burned && !nb) { S.draw(); S.onBurn?.(); }
+      off += dt; const pulse = still ? .9 : .6 + .4 * Math.sin(t * 5); if (S.targets.length) rTarget(S.targets).material.opacity = pulse; let lit = 0; const nb = res.burned; res.run(dt); if (res.burned && !nb) { const hot = S.parts.filter(p => p.burnt); S.draw(); for (const v of views) if (hot.includes(v.p)) smoke(v.g.userData.mid); S.onBurn?.(); }
+      if (probe) probe.e.textContent = volts(probe.id);
+      puffs = puffs.filter(f => { f.t += dt; const k = f.t / 1.6; if (k >= 1) { f.s.removeFromParent(); return false; } f.s.position.y += dt * 2.2; f.s.position.x += f.x * dt; f.s.scale.setScalar(.5 + k * 3); f.s.material.opacity = .5 * (1 - k); return true; });
       views.forEach((v, i) => {
         const I = res.I.get(v.p) || 0, a = Math.abs(I);
-        v.g.userData.press?.(v.p.on); v.g.userData.turn?.(v.p.k ?? .5);
+        v.g.userData.press?.(v.p.on); if (v.g.userData.shake) v.g.userData.shake(res.tone && !still ? .09 * Math.sin(t * 60) : a > .002 && res.dynamic ? .1 : 0); v.g.userData.turn?.(v.p.k ?? .5);
         if (v.g.userData.path) for (let k = 0; k < dotsN; k++) { let u = (k / dotsN + (still ? .1 : off * Math.min(.5, a * 25) * 3 / Math.max(2, v.g.userData.path.getLength()))) % 1; if (I < 0) u = 1 - u; v.g.userData.path.getPointAt(u, pt); E.set(i * dotsN + k, pt, a > .0004 && !res.short ? 1 : 0); }
         if (v.g.userData.glow && !v.p.burnt) { const b = I > .0002 ? Math.min(1.25, (I / .015) ** .55) : 0; v.b = (v.b || 0) + (b - (v.b || 0)) * Math.min(1, dt * (res.dynamic ? 22 : 7)); (S.glows ||= new Map()).set(v.p, v.b); v.g.userData.glow(v.b); lit = Math.max(lit, v.b); }
-        const s = S.sel === v.p ? .35 + (still ? 0 : .12 * Math.sin(t * 7)) : 0; v.g.position.y = s;
-      }); dusk = res.dynamic ? Math.max(Math.min(1, lit), dusk - dt * .22) : Math.min(1, lit); nightTo = dusk * .85; // el cuarto no parpadea con el LED
+        const s = S.sel === v.p ? .35 + (still ? 0 : .12 * Math.sin(t * 7)) : 0; let fall = 0; if (drops.has(v.p)) { const k = drops.get(v.p) + dt * 3.4; if (k >= 1) drops.delete(v.p); else { drops.set(v.p, k); fall = 2.6 * (1 - k) * Math.abs(Math.cos(k * 4.2)); } } v.g.position.y = s + fall;
+      }); dusk = res.dynamic ? Math.max(Math.min(1, lit), dusk - dt * .22) : Math.min(1, lit); const ldr = S.parts.find(p => p.type === 'LDR'); nightTo = ldr ? Math.max(0, 1 - (ldr.k ?? .85) * 1.12) : dusk * .85; // el cuarto no parpadea con el LED
       live += dt; if (live > .09) { live = 0; S.onLive?.(res); }
     };
+    const smoke = p => { if (still) return; for (let k = 0; k < 7; k++) { const s = new T.Sprite(puffMat()); s.position.copy(p).add(tmp.set((Math.random() - .5) * .8, Math.random() * .8, (Math.random() - .5) * .8)); s.scale.setScalar(.5); root.add(s); puffs.push({ s, t: -k * .09, x: Math.random() - .5 }); } };
     S.setXray(S.xray); S.draw(); S.solid = () => HOLES.filter(h => canSit(S.tool.type, h.id, used())).map(h => h.id); rTarget(S.targets);
     S.mode === 'build' ? frame(V(-.2, 1.2, -3.1), V(8.2, 1.2, 11.2), 0, .62) : frame(V(0, 1.2, 0), V(8.2, 1.2, 8.2), 0, .5); sunBox(20); return S;
   }

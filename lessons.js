@@ -1,5 +1,5 @@
 // Contenido de las clases. En las preguntas, la primera opción es la correcta: la app las mezcla.
-import { net, netHoles, diagnose, solve, pinsOf, hole, fits, dist, SOLID, canSit } from './circuit.js';
+import { net, netHoles, diagnose, solve, pinsOf, hole, fits, dist, SOLID, canSit, polar } from './circuit.js';
 const q = (h, o, why) => ({ t: 'q', h, o, why });
 const other = p => net(p.a) === '+' ? net(p.b) : net(p.a), isCol = n => n !== '+' && n !== '-';
 const R = (ohm = 470) => ({ type: 'R', ohm }), LED = (color = 'rojo') => ({ type: 'LED', color }), W = () => ({ type: 'W' });
@@ -11,13 +11,13 @@ const nextCol = n => n[0] + (+n.slice(1) <= 12 ? +n.slice(1) + 2 : +n.slice(1) -
 
 
 // ---------- armado guiado: une dos puntos con una pieza ----------
-const C = uF => ({ type: 'C', farad: uF * 1e-6 }), BTN = { type: 'BTN' }, POT = { type: 'POT', k: .5 }, IC = { type: 'IC' };
+const C = uF => ({ type: 'C', farad: uF * 1e-6 }), BTN = { type: 'BTN' }, POT = { type: 'POT', k: .5 }, IC = { type: 'IC' }, NPN = { type: 'NPN' }, LDR = { type: 'LDR', k: .85 }, SPK = { type: 'SPK' };
 const at = (t, a, b) => ({ ...t, a, ...(b ? { b } : {}) }), pin = n => ps => net(pinsOf(ps.find(p => p.type === 'IC'))[n - 1]);
 const val = (x, ps) => typeof x === 'function' ? x(ps) : x, rows = n => n === '+' || n === '-' ? row(n) : col(n);
 const kin = (p, t) => p.type === t.type && (!t.ohm || p.ohm === t.ohm);
 const link = (h, p, goal, tool, A, B, yes, x = {}) => ({ t: 'build', h, p, goal, tools: [tool], yes, no: 'Esa conexión no es. Mira los agujeros marcados, usa Deshacer e inténtalo otra vez.',
   tg: (ps, a) => { const m = val(A, ps), n = val(B, ps); return !a ? rows(m) : net(a) === n ? rows(m) : rows(n); },
-  ok: ps => { const m = val(A, ps), n = val(B, ps), strict = tool.type === 'LED' || tool.type === 'C'; return ps.some(q => kin(q, tool) && ((net(q.a) === m && net(q.b) === n) || (!strict && net(q.a) === n && net(q.b) === m))); }, ...x });
+  ok: ps => { const m = val(A, ps), n = val(B, ps), strict = polar(tool); return ps.some(q => kin(q, tool) && ((net(q.a) === m && net(q.b) === n) || (!strict && net(q.a) === n && net(q.b) === m))); }, ...x });
 const sit = (h, p, goal, tool, ids, yes, x = {}) => ({ t: 'build', h, p, goal, tools: [tool], tg: () => ids, ok: ps => ps.some(q => q.type === tool.type && ids.includes(q.a)), yes, no: 'Va en otro lugar. Mira los agujeros marcados, usa Deshacer e inténtalo otra vez.', ...x });
 // Pone la pieza de un paso guiado en un lugar válido: sirve para saltar pasos y para retomar una lección
 export function autoPlace(s, ps, busy = []) {
@@ -30,8 +30,16 @@ export function autoPlace(s, ps, busy = []) {
 const amps = (ps, on) => { const c = ps.map(p => ({ ...p, ...(p.type === 'BTN' ? { on } : {}) })), r = solve(c); return c.filter(p => p.type === 'LED').map(p => p.burnt ? 0 : r.I.get(p)); };
 const live = (ps, S, t) => ps.filter(p => p.type === t).map(p => S.I.get(p) || 0), btn = ps => ps.find(p => p.type === 'BTN'), good = i => i >= .003 && i <= .0205;
 const period = (ps, S) => Math.max(0, ...ps.filter(p => p.type === 'LED').map(S.period));
+// Pregunta con número escrito: ans es el valor en la unidad u; se acepta un 3 % de diferencia
+const num = (h, ans, u, why, p) => ({ t: 'num', h, ans, u, why, p });
+// Corriente del LED con la luz del cuarto en k
+const inLight = (ps, k) => { const c = ps.map(p => ({ ...p, ...(p.type === 'LDR' ? { k } : {}) })), r = solve(c); return Math.max(0, ...c.filter(p => p.type === 'LED').map(p => p.burnt ? 1 : r.I.get(p))); };
+export const nightOk = ps => ps.some(p => p.type === 'LDR') && inLight(ps, .9) < .0005 && good(inLight(ps, .1));
+export const night = () => [at(NPN, 'd6'), at(W(), 'a6', '-6'), at(R(47000), '+7', 'a7'), at(LDR, 'b7', '-8'), at(R(), '+11', 'a11'), at(LED('amarillo'), 'c11', 'c8')];
+// El 555 a velocidad de sonido, con parlante
+export const tone = (r2 = 10000) => [...osc(r2).slice(0, 7), at(C(.1), 'i6', 'i5'), at(R(220), 'h7', 'h10'), at(SPK, 'g10', 'g13'), at(W(), 'j13', '-13')];
 // El oscilador completo, para los retos
-const osc = (r2 = 47000) => [at(IC, 'f5'), at(W(), 'a5', '+5'), at(W(), 'j5', '-3'), at(W(), 'g8', '+9'), at(R(1000), '+6', 'a6'), at(R(r2), 'b6', 'b7'), at(W(), 'c7', 'g6'), at(C(10), 'i6', 'i5'), at(R(), 'h7', 'h10'), at(LED(), 'g10', 'g12'), at(W(), 'j12', '-12')];
+export const osc = (r2 = 47000) => [at(IC, 'f5'), at(W(), 'a5', '+5'), at(W(), 'j5', '-3'), at(W(), 'g8', '+9'), at(R(1000), '+6', 'a6'), at(R(r2), 'b6', 'b7'), at(W(), 'c7', 'g6'), at(C(10), 'i6', 'i5'), at(R(), 'h7', 'h10'), at(LED(), 'g10', 'g12'), at(W(), 'j12', '-12')];
 
 export const LESSONS = [
 { id: 'electricidad', name: '¿Qué es la electricidad?', sub: 'Voltaje, corriente y resistencia, con un circuito que puedes tocar.', kind: 'bolt', steps: [
@@ -51,6 +59,7 @@ export const LESSONS = [
   { t: 'tri', h: 'El triángulo de Ohm', p: 'Toca lo que quieres encontrar. Lo que queda te dice la cuenta.', goal: 'Toca las tres letras.' },
   q('Duplicas la resistencia y dejas el mismo voltaje. ¿Qué le pasa a la corriente?', ['Baja a la mitad', 'Se duplica', 'No cambia'], 'I = V ÷ R: si divides entre el doble, obtienes la mitad.'),
   q('Tienes 5 V y una resistencia de 1000 Ω. ¿Cuánta corriente pasa?', ['5 mA', '50 mA', '200 mA'], '5 ÷ 1000 = 0,005 A, que son 5 mA.'),
+  num('Una batería de 9 V alimenta una resistencia de 450 Ω. ¿Cuánta corriente pasa?', 20, 'mA', '9 ÷ 450 = 0,02 A, que son 20 mA.', 'Escribe el resultado. Puedes usar la fórmula I = V ÷ R.'),
   q('Con 5 V quieres 20 mA (0,02 A). ¿Qué resistencia necesitas?', ['250 Ω', '100 Ω', '1000 Ω'], 'R = V ÷ I, entonces 5 ÷ 0,02 = 250 Ω.')
 ] },
 { id: 'componentes', name: 'Las cuatro piezas', sub: 'Batería, resistencia, LED y cable, vistos de cerca.', kind: 'resistor', steps: [
@@ -96,6 +105,7 @@ export const LESSONS = [
   { t: 'build', h: 'El voltaje se reparte', p: 'Cada LED se queda con unos 2 V. De los 9 V quedan 5 V para la resistencia: 5 V ÷ 470 Ω = 11 mA. Los dos LEDs miden lo mismo.', look: 1 },
   { t: 'build', h: 'Quita un LED', p: '¿Qué crees que le pasa al otro?', goal: 'Toca un LED y quítalo.', del: ['LED'], free: 1, tools: [], ok: ps => ps.filter(p => p.type === 'LED').length === 1, yes: 'Se apagó el otro. En serie, si se corta un punto, se corta todo.' },
   q('Tres LEDs de 2 V en serie con 9 V. ¿Cuánto voltaje queda para la resistencia?', ['3 V', '7 V', '9 V'], '9 − 2 − 2 − 2 = 3 V.'),
+  num('Dos LEDs de 2 V en serie con 9 V y una resistencia de 500 Ω. ¿Cuántos miliamperios pasan?', 10, 'mA', 'Quedan 9 − 4 = 5 V, y 5 ÷ 500 = 0,01 A: son 10 mA.', 'Primero resta los voltios de los LEDs.'),
   q('En serie, ¿cómo es la corriente en cada LED?', ['La misma en todos', 'Mayor en el primero', 'Mayor en el último'], 'Es un solo camino: lo que pasa por uno pasa por todos.')
 ] },
 { c: 2, id: 'paralelo', name: 'LEDs en paralelo', sub: 'Dos caminos independientes desde la misma batería.', kind: 'parallel', steps: [
@@ -147,6 +157,7 @@ export const LESSONS = [
 { c: 4, id: 'tiempo', name: 'El tiempo RC', sub: 'Una resistencia y un condensador hacen un reloj.', kind: 'clock', steps: [
   { t: 'rc', h: 'Cuánto tarda en llenarse', p: 'Multiplica R por C y obtienes segundos. En ese tiempo el condensador llega al 63 % del voltaje.', goal: 'Consigue un tiempo de 2 segundos.' },
   q('Quieres que tarde el doble. ¿Qué haces?', ['Duplicas R o duplicas C', 'Duplicas el voltaje', 'Pones un LED'], 'El tiempo es R × C: si uno crece, el tiempo crece igual.'),
+  num('Una resistencia de 47 kΩ carga un condensador de 100 µF. ¿Cuántos segundos vale R × C?', 4.7, 's', '47 000 × 0,0001 = 4,7 segundos para llegar al 63 %.', 'Con kΩ y µF, multiplica y divide entre 1000.'),
   q('¿Cuánto es 100 kΩ × 10 µF?', ['1 segundo', '10 segundos', '0,1 segundos'], '100 000 × 0,000 01 = 1 segundo.')
 ] },
 { c: 4, id: 'suave', name: 'Un LED que se apaga suave', sub: 'El condensador sigue alimentando el LED al soltar.', kind: 'cap2', steps: [
@@ -201,10 +212,86 @@ export const LESSONS = [
   { t: 'build', h: 'Dos luces que se turnan', p: 'La salida también puede recibir corriente. Un LED que venga del + y termine en la pata 3 enciende cuando el otro se apaga.', goal: 'Agrega un LED verde que se turne con el rojo.', preset: osc(), free: 1, live: 1, max: 9, tools: [R(), LED('verde'), W()], ok: (ps, S) => { const l = ps.filter(p => p.type === 'LED' && S.period(p) > 0), a = l.map(p => S.lit.get(p)); return l.length > 1 && a[0].on !== a[1].on && Math.abs(a[0].ups.at(-1) - a[1].ups.at(-1)) > S.period(l[0]) * .2; }, yes: 'Como las luces de un cruce de tren. Con esto ya diseñas tus propios osciladores.', big: 1, hint: 'Del + a la columna 13 con una resistencia. LED verde: larga en la 13, corta en la 11. Y un cable de la 11 a la columna 7 de abajo.' },
   q('Lo armas con piezas reales y no parpadea. ¿Qué revisas primero?', ['Que la pata 8 tenga + y la 1 tenga −', 'El color de los cables', 'La marca del LED'], 'Primero la energía, después la pata 4, luego 2 con 6, y al final el condensador.')
 ] },
+// ---------- clase 7 ----------
+{ c: 7, id: 'medir', name: 'El voltímetro', sub: 'Mide voltios y encuentra fallas sin adivinar.', kind: 'meter', steps: [
+  { t: 'comp', h: 'Ojos para el voltaje', p: 'El multímetro mide lo que no se ve. Para medir voltaje, la punta negra va al − y la roja toca el punto que quieres conocer.', s: { kind: 'meter' } },
+  { t: 'build', h: 'Mide antes y después', p: 'La punta negra ya está en el riel azul −. Con el dedo mueves la roja.', goal: 'Mide el riel rojo + y después la columna 3.', preset: [at(R(), '+3', 'a3'), at(LED('rojo'), 'c3', 'c5'), at(W(), 'a5', '-5')], meter: 1, live: 1, tools: [], ok: (ps, S, m) => m.has('+') && m.has('T3'), yes: 'En el riel hay 9 V y en la columna 3 quedan 2 V. Los 7 que faltan se quedaron en la resistencia.' },
+  { t: 'build', h: 'El voltaje baja por escalones', p: 'Ahora hay dos LEDs en serie.', goal: 'Mide las columnas 2, 5 y 8.', preset: [at(R(), '+2', 'a2'), at(LED('rojo'), 'c2', 'c5'), at(LED('verde'), 'd5', 'd8'), at(W(), 'a8', '-8')], meter: 1, live: 1, tools: [], ok: (ps, S, m) => ['T2', 'T5', 'T8'].every(x => m.has(x)), yes: '4 V, 2 V y 0 V: cada LED baja un escalón de 2 V. Al llegar al − ya no queda nada.' },
+  { t: 'build', h: 'Busca la falla midiendo', p: 'El LED está bien puesto y no enciende. En la pata corta debería haber 0 V.', goal: 'Mide la columna 8 y luego repara el circuito.', preset: [at(R(), '+3', 'a5'), at(LED('verde'), 'd5', 'd8'), at(W(), 'b7', '-7')], meter: 1, live: 1, free: 1, del: ['W'], tools: [W()], ok: (ps, S, m) => m.has('T8') && lit(ps), yes: 'Ahí había unos 7 V en lugar de 0: el camino al − estaba cortado justo después del LED.', hint: 'Mide la columna 8. Si no da 0 V, el − no llega hasta ahí: mira en qué columna está el cable.' },
+  q('Para medir el voltaje de una pieza, ¿dónde van las puntas?', ['Una a cada lado, sin desconectar nada', 'Las dos en la misma pata', 'En lugar de la pieza'], 'El voltímetro se conecta en paralelo: compara dos puntos.'),
+  q('¿Y para medir la corriente?', ['Se abre el circuito y el medidor queda en serie', 'Se ponen las puntas en el + y el −', 'Igual que el voltaje'], 'La corriente tiene que pasar por el medidor. En modo de corriente, unir el + con el − es un cortocircuito.')
+] },
+{ c: 7, id: 'transistor', name: 'El transistor', sub: 'Una corriente pequeña controla una grande.', kind: 'npn', steps: [
+  { t: 'comp', h: 'Una llave que se abre con corriente', p: 'Tiene tres patas. Una corriente pequeña que entra por la base deja pasar otra mucho más grande, del colector al emisor.', s: { kind: 'npn' } },
+  { t: 'comp', h: 'Conoce sus patas', p: 'En el 2N3904, con la cara plana hacia ti, de izquierda a derecha son emisor, base y colector. En otros modelos el orden cambia: mira siempre su hoja de datos.', goal: 'Toca la base.', s: { kind: 'npn', spots: [{ p: [-1.7, .9, .6], n: 'A' }, { p: [0, .1, .6], n: 'B', ok: 1 }, { p: [1.7, .9, .6], n: 'C' }] }, yes: 'La del medio es la base: la que da la orden.', no: 'Esa es de las orillas. La base está en el medio.' },
+  { t: 'gain', h: 'De poco a mucho', p: 'Nuestro transistor multiplica por 150 lo que entra a la base. Cuando el LED ya no puede recibir más, se dice que está saturado: es una llave del todo abierta.', goal: 'Sube la corriente de la base hasta saturarlo.' },
+  sit('1. El transistor', 'Vamos a encender un LED con una corriente muy pequeña. Un toque lo pone.', 'Pon el emisor en la columna 6.', NPN, ['d6', 'e6', 'c6', 'b6'], 'Emisor en la 6, base en la 7 y colector en la 8.', { new: 1 }),
+  link('2. El emisor', 'Por ahí sale toda la corriente, hacia el −.', 'Une la columna 6 con el riel azul −.', W(), 'T6', '-', 'Salida lista.'),
+  link('3. La resistencia del LED', 'El camino grande también necesita su freno.', 'Une el riel rojo + con la columna 11.', R(), '+', 'T11', 'Hay corriente esperando en la columna 11.'),
+  link('4. El LED', 'Entre la resistencia y el colector.', 'Pata larga en la columna 11, pata corta en la 8.', LED('verde'), 'T11', 'T8', 'Está apagado: el transistor sigue cerrado.'),
+  link('5. El + para el pulsador', 'Ahora el camino pequeño, el de la base.', 'Une el riel rojo + con la columna 2.', W(), '+', 'T2', 'Falta el pulsador.'),
+  sit('6. El pulsador', 'Va sobre el canal, como siempre.', 'Ponlo con sus patas en las columnas 2 y 4.', BTN, ['f2'], 'Al oprimir, el + llegará a la columna 4.'),
+  link('7. La resistencia de la base', 'Es de 10 kΩ: la base se quema si recibe demasiado.', 'Une la columna 4 con la columna 7.', R(10000), 'T4', 'T7', 'La orden ya puede llegar a la base.'),
+  { t: 'build', h: 'Da la orden', p: 'Por la base pasan 0,8 mA. Por el LED, casi 15 mA.', goal: 'Mantén oprimido el pulsador.', live: 1, tools: [], ok: (ps, S) => btn(ps)?.on && live(ps, S, 'LED').some(i => i > .01), yes: 'Tu dedo solo mueve una corriente pequeña, y el transistor hace el trabajo pesado.', big: 1 },
+  q('¿Qué pasa si la base no recibe corriente?', ['El transistor queda cerrado', 'El transistor queda abierto', 'El LED brilla a la mitad'], 'Sin corriente en la base, del colector al emisor no pasa nada.'),
+  num('Entran 0,1 mA a la base y el transistor multiplica por 150. ¿Cuántos miliamperios puede dejar pasar el colector?', 15, 'mA', '0,1 × 150 = 15 mA.', 'Multiplica la corriente de la base por la ganancia.')
+] },
+{ c: 7, id: 'sensor', name: 'Un sensor de luz', sub: 'La LDR: una resistencia que siente la luz.', kind: 'ldr', steps: [
+  { t: 'comp', h: 'Una resistencia que ve', p: 'Con mucha luz baja a unos cientos de ohmios. A oscuras sube a cientos de miles. No tiene lado correcto, y dos iguales pueden medir bastante distinto.', s: { kind: 'ldr' } },
+  link('1. La resistencia fija', 'Vamos a convertir la luz en voltaje con dos resistencias en fila.', 'Une el riel rojo + con la columna 4.', R(47000), '+', 'T4', 'Es de 47 kΩ.', { new: 1 }),
+  link('2. La LDR', 'Va desde ese mismo punto hasta el −.', 'Une la columna 4 con el riel azul −.', LDR, 'T4', '-', 'Entre las dos se reparten los 9 V. Eso es un divisor de voltaje.'),
+  { t: 'build', h: 'Mira cómo cambia', p: 'Toca la columna 4 con el voltímetro y cambia la luz del cuarto.', goal: 'Oscurece hasta pasar de 5 V en la columna 4.', meter: 1, live: 1, tools: [], ok: (ps, S, m) => m.has('T4') && S.V('T4') > 5, yes: 'A oscuras la LDR frena más y se queda con más voltaje. Ya tienes una señal que avisa cuándo se hace de noche.' },
+  q('Se hace de noche. ¿Qué le pasa a la LDR?', ['Su resistencia sube', 'Su resistencia baja', 'Se apaga'], 'Menos luz, más resistencia.'),
+  q('En un divisor, ¿qué resistencia se queda con más voltaje?', ['La más grande', 'La más pequeña', 'La que está más cerca del +'], 'Por las dos pasa la misma corriente, y V = I × R.')
+] },
+{ c: 7, id: 'nocturna', name: 'Luz nocturna', sub: 'Un LED que se enciende solo cuando oscurece.', kind: 'moon', steps: [
+  sit('1. El transistor', 'El sensor da el aviso y el transistor obedece.', 'Pon el emisor en la columna 6.', NPN, ['d6', 'e6', 'c6'], 'Emisor 6, base 7, colector 8.', { new: 1 }),
+  link('2. El emisor al −', 'Igual que en el circuito del pulsador.', 'Une la columna 6 con el riel azul −.', W(), 'T6', '-', 'Salida lista.'),
+  link('3. La resistencia fija', 'Lleva corriente hacia la base.', 'Une el riel rojo + con la columna 7.', R(47000), '+', 'T7', 'Ahora la base recibe corriente todo el tiempo. Hay que quitársela de día.'),
+  link('4. El sensor', 'Con luz, la LDR se lleva la corriente al − y la base se queda sin nada.', 'Une la columna 7 con el riel azul −.', LDR, 'T7', '-', 'Ese es el truco: de día, la corriente prefiere la LDR.'),
+  link('5. La resistencia del LED', 'El camino grande.', 'Une el riel rojo + con la columna 11.', R(), '+', 'T11', 'Falta el LED.'),
+  link('6. El LED', 'De la resistencia al colector.', 'Pata larga en la columna 11, pata corta en la 8.', LED('amarillo'), 'T11', 'T8', 'Está apagado, porque en el cuarto hay luz.'),
+  { t: 'build', h: 'Que se haga de noche', p: 'Baja la luz poco a poco y busca el punto exacto en que despierta.', goal: 'Oscurece el cuarto hasta que el LED brille del todo.', live: 1, tools: [], ok: (ps, S) => ps.some(p => p.type === 'LDR' && p.k < .5) && live(ps, S, 'LED').some(i => i > .013), yes: 'Así funcionan muchas luces de la calle: nadie las enciende, lo hace la oscuridad.', big: 1 },
+  q('¿Por qué el LED se apaga de día?', ['La LDR desvía la corriente de la base al −', 'La batería se desconecta', 'El LED no funciona con luz'], 'Con luz la LDR casi no frena, y el voltaje de la base no llega a los 0,7 V que necesita.'),
+  q('En el circuito real, el LED ilumina la LDR y empieza a parpadear. ¿Qué haces?', ['Separo el LED de la LDR o pongo una pared entre ellos', 'Quito el transistor', 'Cambio el color del cable'], 'La LDR no distingue entre el sol y tu propio LED.')
+] },
+{ c: 7, id: 'reto7', name: 'Reto: noche y día', sub: 'Repara una luz que no duerme y arma la tuya.', kind: 'star', steps: [
+  { t: 'build', h: 'Repara: no se apaga nunca', p: 'Hay luz en el cuarto y el LED sigue encendido.', goal: 'Haz que se apague con luz y encienda a oscuras.', preset: night().map(p => p.type === 'LDR' ? { ...p, a: 'b9', b: '-9' } : p), meter: 1, free: 1, live: 1, max: 9, del: ['LDR'], tools: [LDR], ok: ps => nightOk(ps), yes: 'La LDR estaba en una columna vacía: no le quitaba nada a la base.', hint: 'La base está en la columna 7. ¿En qué columna está la LDR?' },
+  { t: 'build', h: 'Tu propia luz nocturna', p: 'Ahora la armas completa, a tu manera. Mueve la luz del cuarto para probarla.', goal: 'Apagada con luz. A oscuras, encendida con entre 3 y 20 mA.', new: 1, free: 1, meter: 1, max: 2, tools: [NPN, LDR, R(), R(47000), LED('amarillo'), W()], ok: nightOk, yes: 'Un sensor, una decisión y una salida: así empieza la automatización.', big: 1, hint: 'Base: 47 kΩ desde el + y la LDR hacia el −. Colector: LED con su resistencia de 470 Ω desde el +. Emisor: al −.' },
+  q('¿Para qué sirve la resistencia de la base?', ['Para que no le entre demasiada corriente', 'Para que el LED cambie de color', 'Para guardar carga'], 'Entre la base y el emisor casi no hay freno, igual que en un LED.')
+] },
+// ---------- clase 8 ----------
+{ c: 8, id: 'parlante', name: 'El sonido es vibración', sub: 'Qué es un hercio y cómo suena.', kind: 'spk', steps: [
+  { t: 'comp', h: 'Un parlante por dentro', p: 'Tiene un imán y una bobina pegada a un cono. Cada vez que cambia la corriente, el cono se mueve y empuja el aire.', s: { kind: 'spk' } },
+  { t: 'tone', h: 'Rápido es agudo', p: 'Los hercios (Hz) son vibraciones por segundo. Pocas suenan graves; muchas, agudas.', goal: 'Busca la nota la: 440 Hz. Oprime Escuchar para oírla.' },
+  q('Un LED parpadea una vez por segundo. ¿Cuál es su frecuencia?', ['1 Hz', '60 Hz', '0 Hz'], 'Un ciclo por segundo es un hercio.'),
+  q('Conectas un parlante a una corriente que no cambia. ¿Qué oyes?', ['Un clic al conectar y nada más', 'Un tono continuo', 'Música'], 'Sin cambios, el cono se queda quieto. El sonido necesita vaivén.'),
+  num('Un ciclo dura 2 milisegundos. ¿Cuántos hercios son?', 500, 'Hz', '1 ÷ 0,002 = 500 ciclos por segundo.', 'Frecuencia = 1 ÷ duración del ciclo.')
+] },
+{ c: 8, id: 'tono', name: 'El 555 que canta', sub: 'El mismo oscilador, cientos de veces más rápido.', kind: 'chip', steps: [
+  { t: 'build', h: 'Ya conoces este circuito', p: 'Es tu oscilador de la clase 6, pero sin condensador ni LED, y con R2 de 10 kΩ. Falta decidir la velocidad.', look: 1, preset: tone().slice(0, 7) },
+  link('1. Un condensador diminuto', 'Es de 100 nF, cien veces menor que el de 10 µF. Es cerámico y no tiene lado.', 'Une las columnas 6 y 5 de abajo.', C(.1), pin(2), pin(1), 'El 555 ya late cientos de veces por segundo.'),
+  link('2. El freno del parlante', 'El parlante tiene apenas 8 Ω: solo, pediría demasiada corriente.', 'Une la columna 7 de abajo con la 10 de abajo.', R(220), pin(3), 'B10', 'Con 220 Ω pasan unos 30 mA.'),
+  link('3. El parlante', 'No importa el lado.', 'Une las columnas 10 y 13 de abajo.', SPK, 'B10', 'B13', 'Falta el regreso.'),
+  link('4. El regreso', 'Sube el volumen del teléfono, con cuidado.', 'Une la columna 13 de abajo con el riel azul −.', W(), 'B13', '-', '¡Suena! Son casi 700 vibraciones por segundo.', { big: 1 }),
+  { t: 'build', h: 'Más grave', p: 'R2 es la resistencia que está de pie, arriba del chip.', goal: 'Cámbiala para que suene por debajo de 400 Hz.', free: 1, live: 1, max: 9, del: ['R'], preset: tone(), tools: [R(22000), R(47000)], ok: (ps, S) => S.tone && S.tone.f < 400, yes: 'Más resistencia, ciclos más largos, sonido más grave.', hint: 'Toca la resistencia que está de pie y quítala. La nueva va en las mismas columnas: 6 y 7 de arriba.' },
+  q('Cambias los 100 nF por 10 µF. ¿Qué oyes?', ['Clics lentos, uno tras otro', 'Un tono más agudo', 'Lo mismo'], 'Es cien veces más lento: vuelves al ritmo del LED.')
+] },
+{ c: 8, id: 'teremin', name: 'Teremín de luz', sub: 'Un instrumento que se toca con sombras.', kind: 'ldr', steps: [
+  { t: 'build', h: 'Le falta una pieza', p: 'Es el circuito del tono, pero sin R2. Ahí va a ir el sensor de luz.', look: 1, preset: tone().filter((_, i) => i !== 5) },
+  link('La LDR marca el ritmo', 'Si la resistencia cambia con la luz, el tono también.', 'Une las columnas 6 y 7 de arriba.', LDR, pin(7), pin(6), 'Mucha luz, poca resistencia: por eso chilla.', { big: 1 }),
+  { t: 'build', h: 'Tócalo', p: 'Mueve la luz como si pasaras la mano por encima del sensor.', goal: 'Haz una nota grave, de menos de 200 Hz, y una aguda, de más de 1000 Hz.', live: 1, tools: [], enter: ps => { for (const p of ps) if (p.type === 'LDR') { p.k = .5; p.lo = p.hi = false; } }, ok: (ps, S) => { const l = ps.find(p => p.type === 'LDR'), f = S.tone?.f; if (!l || !f) return false; if (f < 200) l.lo = true; if (f > 1000) l.hi = true; return l.lo && l.hi; }, yes: 'Acabas de tocar un instrumento que tú armaste.' },
+  q('Pasas la mano sobre la LDR y le haces sombra. ¿Qué pasa con el sonido?', ['Se vuelve más grave', 'Se vuelve más agudo', 'Se vuelve más fuerte'], 'Menos luz, más resistencia, ciclos más largos.')
+] },
+{ c: 8, id: 'reto8', name: 'Reto: timbre', sub: 'Repara el sonido y ponle un botón.', kind: 'star', steps: [
+  { t: 'build', h: 'Repara: está mudo', p: 'El chip tiene energía, pero no suena.', goal: 'Encuentra lo que falta y hazlo sonar.', preset: tone().filter((_, i) => i !== 6), meter: 1, free: 1, live: 1, max: 9, tools: [W()], ok: (ps, S) => !!S.tone, yes: 'Las patas 2 y 6 deben estar unidas para vigilar el mismo condensador.', hint: 'Revisa las patas 2 y 6: deben estar unidas con un cable. La 6 está arriba, en la columna 7; la 2, abajo, en la 6.' },
+  { t: 'build', h: 'Un timbre de verdad', p: 'Este circuito suena todo el tiempo. Quita el cable que va del parlante al − y pon un pulsador en ese camino.', goal: 'Que solo suene mientras oprimes.', preset: [...tone().slice(0, 9), at(SPK, 'g10', 'g12'), at(W(), 'j12', '-12')], free: 1, live: 1, max: 9, del: ['W'], tools: [BTN, W()], ok: (ps, S) => { const b = btn(ps); if (!b) return false; if (!b.on && !S.tone && S.t > 0) b.mute = true; return !!(b.on && b.mute && S.tone); }, yes: 'Ese es un timbre completo: un reloj, una salida y un botón.', big: 1, hint: 'Quita el cable de la columna 12 al −. El pulsador va en la fila f, con la pata 1 en la columna 12, y un cable une la columna 14 de abajo con el riel −.' },
+  q('¿Qué cambia si aumentas R2 en el timbre?', ['Suena más grave', 'Suena más agudo', 'Deja de necesitar batería'], 'La frecuencia es 1,44 ÷ ((R1 + 2 × R2) × C): si R2 sube, la frecuencia baja.')
+] },
 { id: 'libre', name: 'Taller libre', sub: 'Una protoboard vacía y todas las piezas. Inventa lo que quieras.', kind: 'free', free: 1, steps: [
-  { t: 'build', h: 'Taller libre', p: 'Pon lo que quieras. Toca una pieza puesta para quitarla o voltearla.', new: 1, sandbox: 1, free: 1, tools: [W(), R(470), LED('rojo'), LED('verde'), LED('amarillo'), BTN, POT, IC, C(10), C(100), C(1000), R(100), R(1000), R(10000), R(22000), R(47000), R(100000)] }
+  { t: 'build', h: 'Taller libre', p: 'Pon lo que quieras. Toca una pieza puesta para quitarla o voltearla.', new: 1, sandbox: 1, free: 1, meter: 1, tools: [W(), R(470), LED('rojo'), LED('verde'), LED('amarillo'), BTN, POT, NPN, LDR, IC, SPK, C(.1), C(10), C(100), C(1000), R(100), R(220), R(1000), R(10000), R(22000), R(47000), R(100000)] }
 ] }
 ];
 
-export const CLASSES = ['', 'Primer LED', 'Serie y paralelo', 'Controlar la luz', 'Guardar carga', 'El chip 555', 'El oscilador'];
+export const CLASSES = ['', 'Primer LED', 'Serie y paralelo', 'Controlar la luz', 'Guardar carga', 'El chip 555', 'El oscilador', 'Medir y sentir', 'Sonido'];
 for (const l of LESSONS) if (!l.free) l.c ??= 1;

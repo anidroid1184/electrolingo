@@ -1,25 +1,36 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Electrolingo</title>
-<meta name="description" content="App en español para aprender electrónica desde cero, en 3D: ley de Ohm, componentes, protoboard y tu primer LED.">
+<meta name="description" content="App gratuita en español para aprender electrónica desde cero, en 3D: ley de Ohm, protoboard, LED, 555, transistor, sensores y sonido.">
+<meta property="og:title" content="Electrolingo"><meta property="og:description" content="Aprende electrónica desde cero, armando circuitos en una protoboard 3D."><meta property="og:type" content="website"><meta property="og:locale" content="es_CO"><meta property="og:url" content="https://anidroid1184.github.io/electrolingo/"><meta property="og:image" content="https://anidroid1184.github.io/electrolingo/docs/captura.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffc928">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="preload" href="fonts/baloo-2.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head><body class="at-home">
 <canvas id="gl" tabindex="0" aria-label="Escena en 3D"></canvas>
 <div id="home">
   <header class="top"><b class="logo">Electrolingo</b><span class="stat" id="streak"></span><span class="stat" id="xp"></span></header>
   <main id="route"><div class="hero"><h1>Aprende electrónica desde cero</h1><p id="lead">Cargando las piezas en 3D…</p><button class="go" id="cta" hidden></button></div><div id="nodes"></div></main>
-  <section id="soon"><div class="in"><h2>Lo que viene</h2><ul><li><b>Transistores</b>Controlar mucho con poca corriente</li><li><b>Sensores</b>Luz, temperatura y sonido</li><li><b>Motores</b>Mover cosas con seguridad</li><li><b>Arduino</b>Tu primer programa que enciende un LED</li></ul></div></section>
+  <section id="soon"><div class="in"><h2>Lo que viene</h2><ul><li><b>Motores</b>Mover cosas con seguridad</li><li><b>Más sensores</b>Temperatura, distancia y movimiento</li><li><b>Lógica digital</b>Circuitos que deciden con sí y no</li><li><b>Arduino</b>Tu primer programa que enciende un LED</li></ul></div></section>
 </div>
+<main id="page" hidden></main>
+<nav id="nav" aria-label="Principal">
+  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20a3 3 0 1 1 0-6h11a4 4 0 0 0 0-8H9"/><circle cx="6" cy="6" r="2.500"/></svg>Ruta</a>
+  <a href="#practica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 9-13h-7z"/></svg>Práctica</a>
+  <a href="#biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/></svg>Biblioteca</a>
+  <a href="#perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17V10a5 5 0 0 1 10 0v7zM5 17h14M9.500 17v5M14.500 17v5"/></svg>Perfil</a>
+</nav>
 <div id="play" hidden>
-  <div class="ptop"><button class="x" id="quit" aria-label="Salir de la lección">✕</button><div class="prog" role="progressbar" aria-label="Avance de la lección" aria-valuemin="0" aria-valuemax="100"><i></i></div><b id="ptitle" hidden></b></div>
+  <div class="ptop"><button class="x" id="quit" aria-label="Salir de la lección">✕</button><div class="prog" role="progressbar" aria-label="Avance de la lección" aria-valuemin="0" aria-valuemax="100"><i></i></div><b id="ptitle" hidden></b><button class="x" id="mute" aria-pressed="false" aria-label="Silenciar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wv" d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/><path class="mx" d="M16 9l6 6M22 9l-6 6"/></svg></button></div>
   <div id="view"><div id="tags"></div><div id="hud"></div><div class="cam"><button id="vtop" aria-label="Cambiar entre vista desde arriba y vista en ángulo">Vista</button><button id="vin" aria-label="Acercar">+</button><button id="vout" aria-label="Alejar">−</button></div></div>
   <section class="panel"><div class="scrl" id="panel"></div><div class="foot" id="foot"><div id="fb" aria-live="polite"></div><div class="row"><button class="skip" id="skip">Saltar</button><button class="go" id="next"></button></div></div></section>
 </div>
-<div id="sheet" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="shn"><h2 id="shn"></h2><p id="shp"></p><button class="go" id="shgo"></button><button class="skip" id="shno">Cerrar</button></div></div>
+<div id="sheet" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="shn"><h2 id="shn"></h2><p id="shp"></p><div id="shmore"></div><button class="go" id="shgo"></button><button class="skip" id="shno">Cerrar</button></div></div>
+<div id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"></h2><div id="mb"></div><button class="skip" id="mx">Cerrar</button></div></div>
+<div id="toast" role="status" hidden></div>
+<noscript>Electrolingo necesita JavaScript para funcionar.</noscript>
 <script type="module" src="main.js"></script>
 </body></html>
