@@ -10,7 +10,7 @@ export const EXAMPLES = [{ n: 'Un LED', make: led }, { n: 'Oscilador 555', make:
 const classDone = c => s => s.course.filter(l => l.c === c).every(l => s.done[l.id]);
 export const BADGES = [
   { id: 'luz', e: '💡', n: 'Primera luz', d: 'Enciende tu primer LED.', ok: s => s.done.led },
-  ...CLASSES.slice(1).map((n, i) => ({ id: 'c' + (i + 1), e: ['⚡', '🔗', '🎚️', '🔋', '🧠', '⏱️', '🌙', '🎵'][i], n, d: `Completa la clase ${i + 1}.`, ok: classDone(i + 1) })),
+  ...CLASSES.slice(1).map((n, i) => ({ id: 'c' + (i + 1), e: ['⚡', '🔗', '🎚️', '🔋', '🧠', '⏱️', '🌙', '🎵', '⚖️', '♨️', '🚪', '🌊', '🧲', '🪜', '🛞', '🌡️', '📣', '🔀', '💾', '📐', '🤖', '👆', '🎛️', '🚦'][i], n, d: `Completa la clase ${i + 1}.`, ok: classDone(i + 1) })),
   { id: 'impecable', e: '🎯', n: 'Impecable', d: 'Termina cinco paradas sin fallar preguntas.', ok: s => s.perfect >= 5 },
   { id: 'tres', e: '🔥', n: 'Tres seguidos', d: 'Practica tres días seguidos.', ok: s => s.streak >= 3 },
   { id: 'semana', e: '📅', n: 'Semana completa', d: 'Practica siete días seguidos.', ok: s => s.streak >= 7 },

@@ -1,7 +1,7 @@
 // Escenario 3D: una sola cámara y un solo lienzo para la ruta y las lecciones.
-import { T, V, M, mat, mesh, at, tube, TOP, battery, breadboard, placed, ledLoose, resistorPiece, wirePiece, bolt, star, omega, lumi, chip, cap, ledBody, buttonBody, potBody, capLoose, chipBody, minis, npnBody, ldrLoose, spkBody, ceramicLoose, meterBody } from './models.js';
+import { T, V, M, mat, mesh, at, tube, TOP, battery, breadboard, placed, ledLoose, resistorPiece, wirePiece, bolt, star, omega, lumi, chip, cap, ledBody, buttonBody, potBody, capLoose, chipBody, minis, npnBody, ldrLoose, spkBody, ceramicLoose, meterBody, diodeBody, rodLoose, ntcLoose, motorBody, relayBody, regBody, coilBody, acBody, unoBody, dipBody } from './models.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
-import { HOLES, hole, net, netHoles, simulate, solve, fits, holeName, pinsOf, SOLID, canSit, polar } from './circuit.js';
+import { HOLES, PINS, hole, net, netHoles, simulate, solve, fits, holeName, pinsOf, SOLID, canSit, polar } from './circuit.js';
 
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const YEL = new T.Color(0xffc928), TEAL = new T.Color(0x0e8290), NIGHT = new T.Color(0x06323c);
@@ -104,11 +104,20 @@ export function makeStage(canvas, tags) {
     if (o.kind === 'ceramic') { g.add(ceramicLoose()); c = V(0, 2.9, 0); half = V(2.2, 3, 1.4); th = .25; ph = 1.3; }
     if (o.kind === 'spk') { const b = spkBody(); b.scale.setScalar(1.8); g.add(at(b, 0, 1.1, 0)); c = V(0, 1.5, 0); half = V(3.8, 1.8, 3.6); th = .3; ph = .8; S0 = b; }
     if (o.kind === 'meter') { g.add(meterBody()); c = V(0, .8, .2); half = V(4.3, 1.2, 4); th = .15; ph = .62; }
+    if (o.kind === 'diode' || o.kind === 'zener') { g.add(rodLoose(diodeBody(o.kind === 'zener'))); c = V(0, 1, 0); half = V(4.6, 1.4, 1.4); th = .2; ph = .95; }
+    if (o.kind === 'ntc') { g.add(ntcLoose()); c = V(0, 3, 0); half = V(2, 3.1, 1.4); th = .25; ph = 1.3; }
+    if (o.kind === 'motor') { const b = motorBody(); b.scale.setScalar(1.6); g.add(at(b, 0, .2, 0)); c = V(0, 2.8, 0); half = V(3, 2.9, 3); th = .3; ph = 1; S0 = b; }
+    if (o.kind === 'relay') { const b = relayBody(); b.scale.setScalar(1.7); g.add(at(b, 0, .9, 0)); c = V(0, 2.2, 0); half = V(4, 2.4, 3.2); th = .35; ph = .9; S0 = b; }
+    if (o.kind === 'reg') { const b = regBody(); b.scale.setScalar(1.4); g.add(at(b, 0, .8, 0)); c = V(0, 3.9, 0); half = V(2.8, 3.9, 2); th = .25; ph = 1.25; }
+    if (o.kind === 'coil') { g.add(at(coilBody(o.turns || 9), 0, 2.4, 0)); c = V(0, 2, 0); half = V(3.6, 2.2, 1.6); th = .4; ph = 1.05; }
+    if (o.kind === 'dip') { const b = dipBody(o.n, o.name); b.scale.setScalar(1.5); g.add(at(b, 0, .9, 0)); c = V(0, 1.4, 0); half = V(o.n * .82, 1.6, 4); th = 0; ph = .6; }
+    if (o.kind === 'pnp' || o.kind === 'mos') { const b = npnBody(o.kind === 'pnp' ? ['2N', '3906'] : ['2N', '7000']); b.scale.setScalar(1.7); g.add(at(b, 0, .9, 0)); c = V(0, 3.4, 0); half = V(3, 3.4, 2.2); th = .1; ph = 1.25; }
+    if (o.kind === 'uno') { const b = unoBody(); b.position.set(0, 0, 13.5); g.add(b); c = V(0, 1.6, 0); half = V(8.4, 1.4, 5.8); th = .25; ph = .7; S0 = b; }
     if (o.kind === 'wire') { g.add(at(wirePiece(), 0, 1.2, 0)); c = V(0, 2.4, 0); half = V(5, 3, 1.4); th = .35; ph = 1.2; }
     if (o.kind === 'all') { const b = battery(); b.scale.setScalar(.62); const r = resistorPiece(470), l = ledLoose('rojo'), w = wirePiece(); l.scale.setScalar(.75); w.scale.setScalar(.75); g.add(at(b, -3.6, 0, -3), at(r, -3.4, .55, 3), at(l, 3.2, .1, 2.6), at(w, 3.4, .5, -3)); L = l; c = V(0, 1.6, 0); half = V(7, 2.4, 4.6); th = 0; ph = .85; }
     for (const s of o.spots || []) tag(V(...s.p), s.n, { cls: 'spot', click: e => o.onSpot(s, e), label: 'Punto ' + s.n });
     for (const s of o.names || []) tag(V(...s.p), s.n);
-    tick = (dt, t) => { if (o.kind === 'spk' && !still) S0.userData.shake(.16 * Math.sin(t * 22) * Math.max(0, Math.sin(t * 1.4))); if (!still) g.rotation.y = o.spots || o.names ? 0 : Math.sin(t * .6) * .35; if (L) { L.userData.glow(o.lit ? .8 : 0); S0?.userData.turn(.5 + .45 * Math.sin(t)); nightTo = o.lit ? .7 : 0; } };
+    tick = (dt, t) => { if (o.kind === 'spk' && !still) S0.userData.shake(.16 * Math.sin(t * 22) * Math.max(0, Math.sin(t * 1.4))); if (!still) g.rotation.y = o.spots || o.names ? 0 : Math.sin(t * .6) * .35; if (L) { L.userData.glow(o.lit ? .8 : 0); nightTo = o.lit ? .7 : 0; } S0?.userData.turn?.(.5 + .45 * Math.sin(t)); S0?.userData.spin?.(still ? 0 : dt * 7); S0?.userData.pull?.(t % 2 > 1); S0?.userData.led?.(+(t % 1.4 > .7)); };
     frame(c, half, th, ph); sunBox(14); return o;
   }
 
@@ -118,9 +127,10 @@ export function makeStage(canvas, tags) {
   function board(o) { // o: { mode:'probe'|'build', parts, targets:[ids], onProbe, onPlace, onSelect, onHover }
     clear(); cam = persp; const S = { parts: [], targets: [], tool: null, legA: null, sel: null, xray: false, ...o }, bb = breadboard(); root.add(bb);
     if (S.mode === 'build') {
-      const b = battery(); b.scale.setScalar(.85); root.add(at(b, .9, 0, -11.6));
-      const p = hole('+1'), n = hole('-1'), x = -3.8;
-      root.add(tube([V(x, 1.45, -10.45), V(x - 1.6, 1.5, -10.4), V(-7.4, 2.2, -9.6), V(p.x - .3, TOP + 1.4, p.z - .7), V(p.x, TOP + .5, p.z)], .2, M.red, 50), tube([V(x, 1.45, -12.75), V(x - 3, 1.6, -12.8), V(-8.6, 2.2, -10.5), V(-8.2, TOP + 1.5, n.z - 1), V(n.x, TOP + .5, n.z)], .2, M.black, 60));
+      const p = hole('+1'), n = hole('-1'), x = -3.8, env = S.env || {};
+      if (env.uno) { S.uno = unoBody(); root.add(S.uno, tube([V(.8, TOP + .1, -17.4), V(-2, TOP + 2.6, -17.8), V(-8.6, 3.4, -15), V(-8.9, 3.2, -9), V(p.x - .4, TOP + 1.3, p.z - .5), V(p.x, TOP + .5, p.z)], .18, M.red, 70), tube([V(1.8, TOP + .1, -17.4), V(-1.5, TOP + 3.1, -18.2), V(-9.4, 3.6, -15), V(-9.6, 3.2, -8), V(n.x - .5, TOP + 1.3, n.z), V(n.x, TOP + .5, n.z)], .18, M.black, 70)); }
+      else { const b = env.ac ? acBody() : battery(); b.scale.setScalar(.85); root.add(at(b, .9, 0, -11.6)); }
+      if (!env.uno) root.add(tube([V(x, 1.45, -10.45), V(x - 1.6, 1.5, -10.4), V(-7.4, 2.2, -9.6), V(p.x - .3, TOP + 1.4, p.z - .7), V(p.x, TOP + .5, p.z)], .2, M.red, 50), tube([V(x, 1.45, -12.75), V(x - 3, 1.6, -12.8), V(-8.6, 2.2, -10.5), V(-8.2, TOP + 1.5, n.z - 1), V(n.x, TOP + .5, n.z)], .2, M.black, 60));
       for (const h of [p, n]) root.add(at(mesh(new T.CylinderGeometry(.27, .27, .95, 16), M.black), h.x, TOP + .48, h.z)); S.fixed = ['+1', '-1'];
     } else S.fixed = [];
     const lamps = [0, 1, 2].map(() => { const l = new T.PointLight(0xffffff, 0, 26, 1.6); root.add(l); return l; }); // luces fijas: cambiar su número obliga a recompilar
@@ -135,7 +145,7 @@ export function makeStage(canvas, tags) {
     let signs = [];
     S.draw = () => {
       views.forEach(v => kill(v.g)); E?.o.removeFromParent(); signs.forEach(s => { s.e.remove(); tagList.splice(tagList.indexOf(s), 1); });
-      if (!S.parts.some(p => p.type === 'C' || p.type === 'IC')) solve(S.parts); S.sim = res = simulate(S.parts); res.run(.02); lamps.forEach(l => { l.intensity = 0; }); let li = 0; views = S.parts.map(p => { const g = placed(p); layer.add(g); if (g.userData.glow && !p.burnt && li < 3) { const l = lamps[li++]; l.color.set(g.userData.color); l.position.copy(g.userData.mid).y += 1.6; g.userData.bind(l); } if (S.seen && !S.seen.has(p) && !still) drops.set(p, 0); return { p, g, b: S.glows?.get(p) || 0 }; }); S.seen = new Set(S.parts);
+      if (!S.parts.some(p => ['C', 'IC', 'MOT', 'CNT'].includes(p.type))) !S.env?.uno && !S.env?.ac && solve(S.parts, S.env); S.sim = res = simulate(S.parts, .004, S.env); res.run(.02); lamps.forEach(l => { l.intensity = 0; }); let li = 0; views = S.parts.map(p => { const g = placed(p); layer.add(g); if (g.userData.glow && !p.burnt && li < 3) { const l = lamps[li++]; l.color.set(g.userData.color); l.position.copy(g.userData.mid).y += 1.6; g.userData.bind(l); } if (S.seen && !S.seen.has(p) && !still) drops.set(p, 0); return { p, g, b: S.glows?.get(p) || 0 }; }); S.seen = new Set(S.parts);
       signs = S.parts.filter(polar).flatMap(p => [[p.a, '+'], [p.b, '−']].map(([h, s]) => tag(V(hole(h).x, TOP + .2, hole(h).z + .62), s, { cls: 'pol' + (s === '+' ? '' : ' neg') })));
       E = charges(Math.max(1, views.length * dotsN), .3); return res;
     };
@@ -147,11 +157,11 @@ export function makeStage(canvas, tags) {
     const marks = () => rCur([S.legA, cur].filter(Boolean));
     function cursor(id) {
       if (id === cur && id) return; cur = id; if (ghost) { kill(ghost); ghost = null; } lab.e.hidden = !id;
-      if (id) { const h = hole(id); lab.pos.set(h.x, TOP + .1, h.z); const solid = SOLID[S.tool?.type], bad = !solid && S.tool?.type !== 'V' && S.legA && !fits(S.tool.type, S.legA, id); lab.e.textContent = S.tool?.type === 'V' ? `${holeName(id)}: ${volts(id)}` : bad ? 'No alcanza' : S.tool?.type === 'IC' ? 'Pata 1: ' + holeName(id).toLowerCase() : holeName(id); lab.e.classList.toggle('bad', !!bad); if (solid || (S.legA && !bad && id !== S.legA)) { ghost = placed({ ...S.tool, a: solid ? id : S.legA, b: solid ? undefined : id, tint: S.tool.tint ?? 0xffc71f }); root.add(ghost); } }
+      if (id) { const h = hole(id); lab.pos.set(h.x, TOP + .1, h.z); const solid = SOLID[S.tool?.type], bad = !solid && S.tool?.type !== 'V' && S.legA && !fits(S.tool.type, S.legA, id); lab.e.textContent = S.tool?.type === 'V' ? `${holeName(id)}: ${volts(id)}` : bad ? 'No alcanza' : SOLID[S.tool?.type]?.row && S.tool.type !== 'BTN' ? 'Pata 1: ' + holeName(id).toLowerCase() : holeName(id); lab.e.classList.toggle('bad', !!bad); if (solid || (S.legA && !bad && id !== S.legA)) { ghost = placed({ ...S.tool, a: solid ? id : S.legA, b: solid ? undefined : id, tint: S.tool.tint ?? 0xffc71f }); root.add(ghost); } }
       marks(); S.onHover?.(id);
     }
-    const nearest = p => { const q = onBoard(p); if (!q) return null; const u = S.mode === 'build' ? used() : []; const solid = SOLID[S.tool?.type]; let b = null, bd = solid ? 3.2 : 1.1; for (const h of HOLES) { if (solid && !canSit(S.tool.type, h.id, u)) continue; const d = Math.hypot(h.x - q.x, h.z - q.z); if (d < bd && !u.includes(h.id) && h.id !== S.legA) { bd = d; b = h.id; } } return b; };
-    const inBoard = p => { const q = onBoard(p); return q && Math.abs(q.x) < 8.6 && Math.abs(q.z) < 8.6; };
+    const nearest = p => { const q = onBoard(p); if (!q) return null; const u = S.mode === 'build' ? used() : []; const solid = SOLID[S.tool?.type]; let b = null, bd = solid ? 3.2 : 1.1; for (const h of S.env?.uno && !solid ? [...HOLES, ...PINS] : HOLES) { if (solid && !canSit(S.tool.type, h.id, u)) continue; const d = Math.hypot(h.x - q.x, h.z - q.z); if (d < bd && !u.includes(h.id) && h.id !== S.legA) { bd = d; b = h.id; } } return b; };
+    const inBoard = p => { const q = onBoard(p); return q && Math.abs(q.x) < 8.6 && q.z < 8.6 && q.z > (S.env?.uno ? -19 : -8.6); };
     const drop = () => {
       if (!cur) return; const id = cur;
       if (S.mode === 'probe') { cursor(null); return S.onProbe(id); }
@@ -165,8 +175,8 @@ export function makeStage(canvas, tags) {
     api.pick = p => { if (S.mode !== 'build' || S.locked) return; let b = null, bd = 46; for (const v of views) for (const q of [v.g.userData.mid, ...pinsOf(v.p).map(h => V(hole(h).x, TOP + .6, hole(h).z))]) { const s = toPx(q), d = Math.hypot(s[0] - p[0], s[1] - p[1]); if (d < bd) { bd = d; b = v.p; } } S.sel = b; S.onSelect?.(b); };
     api.key = k => { // teclado: flechas para moverse por los agujeros, Enter para poner la pata
       if (S.locked || !(S.mode === 'probe' || S.tool)) return false; if (k === 'Enter' || k === ' ') { drop(); return true; }
-      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d) return false; const rs = '+-abcdefghij', u = S.mode === 'build' ? used() : [];
-      let h = cur ? hole(cur) : hole('c3'), r = rs.indexOf(h.r), c = h.c; do { r += d[1]; c += d[0]; if (r < 0 || r > 11 || c < 1 || c > 14) return true; } while (u.includes(rs[r] + c) || rs[r] + c === S.legA); cursor(rs[r] + c); return true;
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d) return false; const rs = (S.env?.uno ? 'AD' : '') + '+-abcdefghij', u = S.mode === 'build' ? used() : [], name = (r, c) => 'AD'.includes(rs[r]) ? rs[r] + (c - 1) : rs[r] + c; // los pines cuentan desde 0
+      let h = cur ? hole(cur) : hole('c3'), r = rs.indexOf(h.r), c = h.c + +'AD'.includes(h.r); do { r += d[1]; c += d[0]; if (r < 0 || r >= rs.length || c < 1 || c > 14 || !hole(name(r, c))) return true; } while (u.includes(name(r, c)) || name(r, c) === S.legA); cursor(name(r, c)); return true;
     };
     // el pulsador se oprime directamente en la escena
     api.press = p => { if (S.tool || S.mode !== 'build') return null; for (const v of views) if (v.p.type === 'BTN') { const s = toPx(v.g.userData.mid); if (Math.hypot(s[0] - p[0], s[1] - p[1]) < 34) return v.p; } return null; };
@@ -178,16 +188,16 @@ export function makeStage(canvas, tags) {
       puffs = puffs.filter(f => { f.t += dt; const k = f.t / 1.6; if (k >= 1) { f.s.removeFromParent(); return false; } f.s.position.y += dt * 2.2; f.s.position.x += f.x * dt; f.s.scale.setScalar(.5 + k * 3); f.s.material.opacity = .5 * (1 - k); return true; });
       views.forEach((v, i) => {
         const I = res.I.get(v.p) || 0, a = Math.abs(I);
-        v.g.userData.press?.(v.p.on); if (v.g.userData.shake) v.g.userData.shake(res.tone && !still ? .09 * Math.sin(t * 60) : a > .002 && res.dynamic ? .1 : 0); v.g.userData.turn?.(v.p.k ?? .5);
+        v.g.userData.press?.(v.p.on); v.g.userData.pull?.(v.p.pull); v.g.userData.spin?.(still ? 0 : dt * (v.p.w || 0) * 3.2); if (v.g.userData.shake) v.g.userData.shake(res.tone && !still ? .09 * Math.sin(t * 60) : a > .002 && res.dynamic ? .1 : 0); v.g.userData.turn?.(v.p.k ?? .5);
         if (v.g.userData.path) for (let k = 0; k < dotsN; k++) { let u = (k / dotsN + (still ? .1 : off * Math.min(.5, a * 25) * 3 / Math.max(2, v.g.userData.path.getLength()))) % 1; if (I < 0) u = 1 - u; v.g.userData.path.getPointAt(u, pt); E.set(i * dotsN + k, pt, a > .0004 && !res.short ? 1 : 0); }
         if (v.g.userData.glow && !v.p.burnt) { const b = I > .0002 ? Math.min(1.25, (I / .015) ** .55) : 0; v.b = (v.b || 0) + (b - (v.b || 0)) * Math.min(1, dt * (res.dynamic ? 22 : 7)); (S.glows ||= new Map()).set(v.p, v.b); v.g.userData.glow(v.b); lit = Math.max(lit, v.b); }
         const s = S.sel === v.p ? .35 + (still ? 0 : .12 * Math.sin(t * 7)) : 0; let fall = 0; if (drops.has(v.p)) { const k = drops.get(v.p) + dt * 3.4; if (k >= 1) drops.delete(v.p); else { drops.set(v.p, k); fall = 2.6 * (1 - k) * Math.abs(Math.cos(k * 4.2)); } } v.g.position.y = s + fall;
-      }); dusk = res.dynamic ? Math.max(Math.min(1, lit), dusk - dt * .22) : Math.min(1, lit); const ldr = S.parts.find(p => p.type === 'LDR'); nightTo = ldr ? Math.max(0, 1 - (ldr.k ?? .85) * 1.12) : dusk * .85; // el cuarto no parpadea con el LED
+      }); dusk = res.dynamic ? Math.max(Math.min(1, lit), dusk - dt * .22) : Math.min(1, lit); if (S.uno) S.uno.userData.led(res.L13 ? 1 : 0); const ldr = S.parts.find(p => p.type === 'LDR'); nightTo = ldr ? Math.max(0, 1 - (ldr.k ?? .85) * 1.12) : dusk * .85; // el cuarto no parpadea con el LED
       live += dt; if (live > .09) { live = 0; S.onLive?.(res); }
     };
     const smoke = p => { if (still) return; for (let k = 0; k < 7; k++) { const s = new T.Sprite(puffMat()); s.position.copy(p).add(tmp.set((Math.random() - .5) * .8, Math.random() * .8, (Math.random() - .5) * .8)); s.scale.setScalar(.5); root.add(s); puffs.push({ s, t: -k * .09, x: Math.random() - .5 }); } };
     S.setXray(S.xray); S.draw(); S.solid = () => HOLES.filter(h => canSit(S.tool.type, h.id, used())).map(h => h.id); rTarget(S.targets);
-    S.mode === 'build' ? frame(V(-.2, 1.2, -3.1), V(8.2, 1.2, 11.2), 0, .62) : frame(V(0, 1.2, 0), V(8.2, 1.2, 8.2), 0, .5); sunBox(20); return S;
+    S.env?.uno && S.mode === 'build' ? frame(V(0, 1.2, -5), V(8.4, 1.2, 13.4), 0, .56) : S.mode === 'build' ? frame(V(-.2, 1.2, -3.1), V(8.2, 1.2, 11.2), 0, .62) : frame(V(0, 1.2, 0), V(8.2, 1.2, 8.2), 0, .5); sunBox(20); return S;
   }
 
   // ---------- escena: la ruta ----------
@@ -202,15 +212,16 @@ export function makeStage(canvas, tags) {
     o.nodes.forEach((n, i) => {
       const g = new T.Group(); g.position.copy(pts[i]); root.add(g); const col = n.st === 'lock' ? mat(0xe2cd92) : n.st === 'done' ? M.white : mat(0x0e8290);
       g.add(at(mesh(new T.CylinderGeometry(2.7, 2.7, .9, 56), col), 0, .45, 0), at(mesh(new T.CylinderGeometry(2.25, 2.25, .2, 56), n.st === 'lock' ? mat(0xf0dfae) : M.white), 0, 1, 0));
-      const it = make[n.kind](); it.position.y += 3; const h = new T.Group(); h.add(it); g.add(h); spin.push({ h, now: n.st === 'now', i }); if (n.kind !== 'board') h.rotation.x = -.35;
+      spin.push({ g, now: n.st === 'now', i, kind: n.kind, z: pts[i].z });
     });
     const L = lumi(); L.scale.setScalar(o.hero.s); L.position.copy(P(o.hero.x, o.hero.y)); const inner = new T.Group(); inner.add(...L.children); L.add(inner); inner.rotation.x = -.42; root.add(L);
     const deco = [chip, cap, () => at(resistorPiece(220), 0, .5, 0), () => { const g = new T.Group(); g.add(ledBody('verde')); return g; }, () => at(resistorPiece(10000), 0, .5, 0), cap, chip];
     (o.deco || []).forEach((d, i) => { const g = new T.Group(); g.add(deco[i % deco.length]()); g.scale.setScalar(d.s || 1); g.rotation.y = i * 1.3 + .4; g.position.copy(P(d.x, d.y)); root.add(g); });
     const E = live.length ? charges(live.length * 5, .3) : null, pt = V(0, 0, 0);
     tick = (dt, t) => { if (still) t = 0; inner.position.y = Math.abs(Math.sin(t * 2.2)) * .25; inner.rotation.z = Math.sin(t * 1.6) * .06; inner.rotation.y = Math.sin(t * .8) * .25;
-      spin.forEach(s => { s.h.rotation.y = Math.sin(t * .9 + s.i) * .45; if (s.now) s.h.position.y = .25 + .25 * Math.sin(t * 3); });
-      live.forEach((c, i) => { for (let k = 0; k < 5; k++) { c.getPoint((k / 5 + t * .12) % 1, pt); pt.y = .95; E.set(i * 5 + k, pt); } }); };
+      const mid = orth.position.z - 120 * Math.cos(TILT), reach = H / (S * sn) * .5 + 9; // solo se arma y se dibuja lo que está cerca de la pantalla
+      spin.forEach(s => { const near = Math.abs(s.z - mid) < reach; s.g.visible = near; if (!near) return; if (!s.h) { const it = make[s.kind](); it.position.y += 3; s.h = new T.Group(); s.h.add(it); s.g.add(s.h); if (s.kind !== 'board') s.h.rotation.x = -.35; } s.h.rotation.y = Math.sin(t * .9 + s.i) * .45; if (s.now) s.h.position.y = .25 + .25 * Math.sin(t * 3); });
+      live.forEach((c, i) => { if (Math.abs(pts[i].z - mid) > reach + 8) return; for (let k = 0; k < 5; k++) { c.getPoint((k / 5 + t * .12) % 1, pt); pt.y = .95; E.set(i * 5 + k, pt); } }); };
     orth.near = .1; sunBox(26); api.scroll();
   }
   function scroll() { if (!home) return; const { S, sn } = home, zc = (scrollY + H / 2) / (S * sn), D = 120; Object.assign(orth, { left: -W / 2 / S, right: W / 2 / S, top: H / 2 / S, bottom: -H / 2 / S, far: 300 }); orth.position.set(0, D * Math.sin(TILT), zc + D * Math.cos(TILT)); orth.lookAt(0, 0, zc); orth.updateProjectionMatrix(); sun.target.position.set(0, 0, zc); }

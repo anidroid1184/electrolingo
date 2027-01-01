@@ -1,5 +1,5 @@
 // Práctica sin fin: preguntas calculadas al azar y circuitos averiados. No dibuja nada: se puede probar con node.
-import { net, hole, pinsOf, simulate, check555, diagnose, solve, bandsOf, fits, HOLES } from './circuit.js';
+import { PINS, GATES, SOLID, net, hole, pinsOf, simulate, check555, diagnose, solve, bandsOf, fits, HOLES } from './circuit.js';
 import { LESSONS, osc, night, nightOk } from './lessons.js';
 import { unit, astable, bandWords, nextE12 } from './library.js';
 
@@ -71,17 +71,18 @@ export function fault(r = Math.random, done = null) {
 }
 
 // ---------- compartir un circuito en un enlace ----------
-const T = { W: 'w', R: 'r', LED: 'l', C: 'c', BTN: 'b', POT: 'p', IC: 'i', NPN: 'n', LDR: 's', SPK: 'k' }, TI = Object.fromEntries(Object.entries(T).map(([a, b]) => [b, a])), COL = ['rojo', 'verde', 'amarillo'];
-const H = id => HOLES.findIndex(h => h.id === id).toString(36).padStart(2, '0');
-export const pack = ps => ps.filter(p => !p.burnt).map(p => T[p.type] + H(p.a) + (p.b ? H(p.b) : '') + (p.type === 'R' ? p.ohm : p.type === 'C' ? Math.round(p.farad * 1e9) : p.type === 'LED' ? COL.indexOf(p.color) : '')).join('.');
-export function unpack(s) { // devuelve null si el texto no es un circuito válido
+const T = { W: 'w', R: 'r', LED: 'l', C: 'c', BTN: 'b', POT: 'p', IC: 'i', NPN: 'n', LDR: 's', SPK: 'k', D: 'd', Z: 'z', PNP: 'q', MOS: 'm', REG: 'g', RLY: 'y', OP: 'o', G4: 'a', CNT: 'x', NTC: 't', MOT: 'v' }, TI = Object.fromEntries(Object.entries(T).map(([a, b]) => [b, a])), COL = ['rojo', 'verde', 'amarillo', 'azul', 'blanco'], GS = Object.keys(GATES);
+// los pines del Arduino van después de los agujeros, desde el 1000
+const H = id => { const k = HOLES.findIndex(h => h.id === id); return (k < 0 ? 1000 + PINS.findIndex(h => h.id === id) : k).toString(36).padStart(2, '0'); };
+export const pack = ps => ps.filter(p => !p.burnt).map(p => T[p.type] + H(p.a) + (p.b ? H(p.b) : '') + (p.type === 'R' ? p.ohm : p.type === 'C' ? Math.round(p.farad * 1e9) : p.type === 'LED' ? COL.indexOf(p.color) : p.type === 'G4' ? GS.indexOf(p.g) : '')).join('.');
+export function unpack(s, uno = false) { // devuelve null si el texto no es un circuito válido
   const out = [], used = new Set(['+1', '-1']); if (typeof s !== 'string' || s.length > 1200) return null;
   for (const w of s.split('.').filter(Boolean)) {
-    const m = /^([a-z])([0-9a-z]{2})(.*)$/.exec(w), type = m && TI[m[1]]; if (!type) return null; const h = x => HOLES[parseInt(x, 36)]?.id, p = { type, a: h(m[2]) }; if (!p.a) return null; let rest = m[3];
-    if (!['BTN', 'POT', 'IC', 'NPN'].includes(type)) { p.b = h(rest.slice(0, 2)); rest = rest.slice(2); if (!p.b || p.a === p.b || !fits(type, p.a, p.b)) return null; }
-    const n = +rest; if (type === 'R') { if (!(n >= 10 && n <= 1e7)) return null; p.ohm = n; } if (type === 'C') { if (!(n >= 1 && n <= 1e7)) return null; p.farad = n / 1e9; } if (type === 'LED') { if (!COL[n]) return null; p.color = COL[n]; }
-    if (type === 'POT') p.k = .5; if (type === 'LDR') p.k = .85;
-    const pins = pinsOf(p); if (pins.some(x => !hole(x) || used.has(x)) || (['BTN', 'IC'].includes(type) && p.a[0] !== 'f') || (['POT', 'NPN'].includes(type) && '+-'.includes(p.a[0]))) return null; pins.forEach(x => used.add(x)); out.push(p);
+    const m = /^([a-z])([0-9a-z]{2})(.*)$/.exec(w), type = m && TI[m[1]]; if (!type) return null; const h = x => { const k = parseInt(x, 36); return k < 1000 ? HOLES[k]?.id : uno ? PINS[k - 1000]?.id : undefined; }, p = { type, a: h(m[2]) }; if (!p.a) return null; let rest = m[3];
+    if (!SOLID[type]) { p.b = h(rest.slice(0, 2)); rest = rest.slice(2); if (!p.b || p.a === p.b || !fits(type, p.a, p.b)) return null; }
+    const n = +rest; if (type === 'R') { if (!(n >= 10 && n <= 1e7)) return null; p.ohm = n; } if (type === 'C') { if (!(n >= 1 && n <= 1e7)) return null; p.farad = n / 1e9; } if (type === 'LED') { if (!COL[n]) return null; p.color = COL[n]; } if (type === 'G4') { if (!GS[n]) return null; p.g = GS[n]; }
+    if (type === 'POT') p.k = .5; if (type === 'LDR') p.k = .85; if (type === 'NTC') p.k = .4;
+    const pins = pinsOf(p); if (pins.some(x => !hole(x) || used.has(x)) || (SOLID[type] && (SOLID[type].row ? p.a[0] !== SOLID[type].row : !/^[a-j]/.test(p.a)))) return null; pins.forEach(x => used.add(x)); out.push(p);
   }
   return out.length && out.length <= 60 ? out : null;
 }

@@ -1,45 +1,10 @@
-// Contenido de las clases. En las preguntas, la primera opción es la correcta: la app las mezcla.
-import { net, netHoles, diagnose, solve, pinsOf, hole, fits, dist, SOLID, canSit, polar } from './circuit.js';
-const q = (h, o, why) => ({ t: 'q', h, o, why });
-const other = p => net(p.a) === '+' ? net(p.b) : net(p.a), isCol = n => n !== '+' && n !== '-';
-const R = (ohm = 470) => ({ type: 'R', ohm }), LED = (color = 'rojo') => ({ type: 'LED', color }), W = () => ({ type: 'W' });
-const row = r => Array.from({ length: 14 }, (_, i) => r + (i + 1)), col = n => netHoles(n).map(h => h.id);
-const okR = p => p.type === 'R' && [net(p.a), net(p.b)].includes('+') && isCol(other(p));
-const okL = (p, ps) => { const r = ps.find(okR); return p.type === 'LED' && r && net(p.a) === other(r) && net(p.b) !== net(p.a) && isCol(net(p.b)); };
-const lit = ps => !!diagnose(ps).ok;
-const nextCol = n => n[0] + (+n.slice(1) <= 12 ? +n.slice(1) + 2 : +n.slice(1) - 2);
-
-
-// ---------- armado guiado: une dos puntos con una pieza ----------
-const C = uF => ({ type: 'C', farad: uF * 1e-6 }), BTN = { type: 'BTN' }, POT = { type: 'POT', k: .5 }, IC = { type: 'IC' }, NPN = { type: 'NPN' }, LDR = { type: 'LDR', k: .85 }, SPK = { type: 'SPK' };
-const at = (t, a, b) => ({ ...t, a, ...(b ? { b } : {}) }), pin = n => ps => net(pinsOf(ps.find(p => p.type === 'IC'))[n - 1]);
-const val = (x, ps) => typeof x === 'function' ? x(ps) : x, rows = n => n === '+' || n === '-' ? row(n) : col(n);
-const kin = (p, t) => p.type === t.type && (!t.ohm || p.ohm === t.ohm);
-const link = (h, p, goal, tool, A, B, yes, x = {}) => ({ t: 'build', h, p, goal, tools: [tool], yes, no: 'Esa conexión no es. Mira los agujeros marcados, usa Deshacer e inténtalo otra vez.',
-  tg: (ps, a) => { const m = val(A, ps), n = val(B, ps); return !a ? rows(m) : net(a) === n ? rows(m) : rows(n); },
-  ok: ps => { const m = val(A, ps), n = val(B, ps), strict = polar(tool); return ps.some(q => kin(q, tool) && ((net(q.a) === m && net(q.b) === n) || (!strict && net(q.a) === n && net(q.b) === m))); }, ...x });
-const sit = (h, p, goal, tool, ids, yes, x = {}) => ({ t: 'build', h, p, goal, tools: [tool], tg: () => ids, ok: ps => ps.some(q => q.type === tool.type && ids.includes(q.a)), yes, no: 'Va en otro lugar. Mira los agujeros marcados, usa Deshacer e inténtalo otra vez.', ...x });
-// Pone la pieza de un paso guiado en un lugar válido: sirve para saltar pasos y para retomar una lección
-export function autoPlace(s, ps, busy = []) {
-  const t = s.tools?.[0]; if (!t || !s.tg || s.ok?.(ps)) return; const used = ['+1', '-1', ...busy, ...ps.flatMap(pinsOf)], free = h => !used.includes(h);
-  if (SOLID[t.type]) { const a = s.tg(ps).find(h => canSit(t.type, h, used)); if (a) ps.push({ ...t, a }); return; }
-  let best = null, bd = 99; const mid = h => 'abj'.includes(hole(h).r) ? .4 : 0;
-  for (const a of s.tg(ps, null).filter(free)) for (const b of s.tg(ps, a).filter(free)) { const d = dist(a, b) + mid(a) + mid(b) + (t.type === 'R' && dist(a, b) < 3 ? 1 : 0); if (a !== b && fits(t.type, a, b) && d < bd) { bd = d; best = [a, b]; } }
-  if (best) ps.push({ ...t, a: best[0], b: best[1] });
-}
-const amps = (ps, on) => { const c = ps.map(p => ({ ...p, ...(p.type === 'BTN' ? { on } : {}) })), r = solve(c); return c.filter(p => p.type === 'LED').map(p => p.burnt ? 0 : r.I.get(p)); };
-const live = (ps, S, t) => ps.filter(p => p.type === t).map(p => S.I.get(p) || 0), btn = ps => ps.find(p => p.type === 'BTN'), good = i => i >= .003 && i <= .0205;
-const period = (ps, S) => Math.max(0, ...ps.filter(p => p.type === 'LED').map(S.period));
-// Pregunta con número escrito: ans es el valor en la unidad u; se acepta un 3 % de diferencia
-const num = (h, ans, u, why, p) => ({ t: 'num', h, ans, u, why, p });
-// Corriente del LED con la luz del cuarto en k
-const inLight = (ps, k) => { const c = ps.map(p => ({ ...p, ...(p.type === 'LDR' ? { k } : {}) })), r = solve(c); return Math.max(0, ...c.filter(p => p.type === 'LED').map(p => p.burnt ? 1 : r.I.get(p))); };
-export const nightOk = ps => ps.some(p => p.type === 'LDR') && inLight(ps, .9) < .0005 && good(inLight(ps, .1));
-export const night = () => [at(NPN, 'd6'), at(W(), 'a6', '-6'), at(R(47000), '+7', 'a7'), at(LDR, 'b7', '-8'), at(R(), '+11', 'a11'), at(LED('amarillo'), 'c11', 'c8')];
-// El 555 a velocidad de sonido, con parlante
-export const tone = (r2 = 10000) => [...osc(r2).slice(0, 7), at(C(.1), 'i6', 'i5'), at(R(220), 'h7', 'h10'), at(SPK, 'g10', 'g13'), at(W(), 'j13', '-13')];
-// El oscilador completo, para los retos
-export const osc = (r2 = 47000) => [at(IC, 'f5'), at(W(), 'a5', '+5'), at(W(), 'j5', '-3'), at(W(), 'g8', '+9'), at(R(1000), '+6', 'a6'), at(R(r2), 'b6', 'b7'), at(W(), 'c7', 'g6'), at(C(10), 'i6', 'i5'), at(R(), 'h7', 'h10'), at(LED(), 'g10', 'g12'), at(W(), 'j12', '-12')];
+// Contenido de las clases 1 a 8. En las preguntas, la primera opción es la correcta: la app las mezcla.
+import { net, diagnose } from './circuit.js';
+import { q, num, R, LED, W, C, BTN, POT, IC, NPN, LDR, SPK, D, Z, PNP, MOS, NTC, MOT, RLY, REG, OP, G4, CNT, at, pin, row, col, other, okR, okL, lit, nextCol, link, sit, amps, live, btn, good, period, nightOk, night, tone, osc } from './pasos.js';
+import { BASICA } from './basica.js';
+import { ARDUINO } from './placa.js';
+import { BLANK } from './sketch.js';
+export { autoPlace, osc, night, nightOk, tone } from './pasos.js';
 
 export const LESSONS = [
 { id: 'electricidad', name: '¿Qué es la electricidad?', sub: 'Voltaje, corriente y resistencia, con un circuito que puedes tocar.', kind: 'bolt', steps: [
@@ -288,10 +253,16 @@ export const LESSONS = [
   { t: 'build', h: 'Un timbre de verdad', p: 'Este circuito suena todo el tiempo. Quita el cable que va del parlante al − y pon un pulsador en ese camino.', goal: 'Que solo suene mientras oprimes.', preset: [...tone().slice(0, 9), at(SPK, 'g10', 'g12'), at(W(), 'j12', '-12')], free: 1, live: 1, max: 9, del: ['W'], tools: [BTN, W()], ok: (ps, S) => { const b = btn(ps); if (!b) return false; if (!b.on && !S.tone && S.t > 0) b.mute = true; return !!(b.on && b.mute && S.tone); }, yes: 'Ese es un timbre completo: un reloj, una salida y un botón.', big: 1, hint: 'Quita el cable de la columna 12 al −. El pulsador va en la fila f, con la pata 1 en la columna 12, y un cable une la columna 14 de abajo con el riel −.' },
   q('¿Qué cambia si aumentas R2 en el timbre?', ['Suena más grave', 'Suena más agudo', 'Deja de necesitar batería'], 'La frecuencia es 1,44 ÷ ((R1 + 2 × R2) × C): si R2 sube, la frecuencia baja.')
 ] },
+...BASICA,
+...ARDUINO,
 { id: 'libre', name: 'Taller libre', sub: 'Una protoboard vacía y todas las piezas. Inventa lo que quieras.', kind: 'free', free: 1, steps: [
-  { t: 'build', h: 'Taller libre', p: 'Pon lo que quieras. Toca una pieza puesta para quitarla o voltearla.', new: 1, sandbox: 1, free: 1, meter: 1, tools: [W(), R(470), LED('rojo'), LED('verde'), LED('amarillo'), BTN, POT, NPN, LDR, IC, SPK, C(.1), C(10), C(100), C(1000), R(100), R(220), R(1000), R(10000), R(22000), R(47000), R(100000)] }
+  { t: 'build', h: 'Taller libre', p: 'Pon lo que quieras. Toca una pieza puesta para quitarla o voltearla.', new: 1, sandbox: 1, free: 1, meter: 1, tools: [W(), R(470), LED('rojo'), LED('verde'), LED('amarillo'), LED('azul'), BTN, POT, D, Z, NPN, PNP, MOS, LDR, NTC, IC, OP, SPK, MOT, RLY, REG, G4('AND'), G4('OR'), G4('NAND'), G4('NOR'), G4('XOR'), CNT, C(.1), C(10), C(100), C(1000), R(100), R(220), R(1000), R(10000), R(22000), R(47000), R(100000), R(1e6)] }
+] },
+{ id: 'arduino', name: 'Taller de Arduino', sub: 'La placa, las piezas y el programa: todo abierto.', kind: 'uno', free: 1, steps: [
+  { t: 'build', h: 'Taller de Arduino', p: 'Escribe tu programa, arma el circuito y toca Ejecutar.', new: 1, sandbox: 1, free: 1, meter: 1, uno: { edit: 1, code: BLANK }, tools: [W(), R(220), LED('rojo'), LED('verde'), LED('amarillo'), LED('azul'), BTN, POT, LDR, NTC, SPK, MOT, D, NPN, MOS, RLY, OP, G4('AND'), G4('XOR'), CNT, R(1000), R(10000), R(100000)] }
 ] }
 ];
 
-export const CLASSES = ['', 'Primer LED', 'Serie y paralelo', 'Controlar la luz', 'Guardar carga', 'El chip 555', 'El oscilador', 'Medir y sentir', 'Sonido'];
+export const CLASSES = ['', 'Primer LED', 'Serie y paralelo', 'Controlar la luz', 'Guardar carga', 'El chip 555', 'El oscilador', 'Medir y sentir', 'Sonido', 'Leyes del circuito', 'Potencia y calor', 'El diodo', 'Corriente alterna', 'Bobinas y relés', 'Más transistores', 'Motores', 'Comparar y decidir', 'Amplificar', 'Lógica digital', 'Memoria y conteo', 'Del plano al proyecto', 'Hola, Arduino', 'Entradas', 'Lo analógico', 'Proyectos'];
+export const SECTIONS = [{ n: 'Electrónica básica', from: 1, to: 20 }, { n: 'Experimentar con Arduino', from: 21, to: 24 }];
 for (const l of LESSONS) if (!l.free) l.c ??= 1;
